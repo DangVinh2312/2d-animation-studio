@@ -1,0 +1,9 @@
+[package]
+name = "studio-vision"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
+studio-core = { version = "0.5.0", path = "../studio-core" }

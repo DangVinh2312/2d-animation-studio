@@ -1,0 +1,13 @@
+[package]
+name = "studio-exporter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+ffmpeg-sidecar = "2.7.1"
+hound = "3.5.1"
+studio-core = { version = "0.5.0", path = "../studio-core" }
+studio-renderer = { version = "0.5.0", path = "../studio-renderer" }
+symphonia = { version = "0.6.1", features = ["mp3", "wav", "aac", "isomp4", "ogg", "vorbis"] }
