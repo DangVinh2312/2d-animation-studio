@@ -220,7 +220,8 @@ pub fn check_of(code: &str) -> &'static str {
         DUPLICATE_ID | EMPTY_ID | BAD_ID => checks::UNIQUE_IDS,
         BAD_REFERENCE | UNPINNED_REFERENCE | PIN_CONFLICT | DIGEST_MISMATCH => checks::REFERENCES,
         // Mọi lỗi đọc đĩa thuộc phép kiểm kho, trùng nơi `HybridStore::check` ghi chúng.
-        JSON_SYNTAX | SCHEMA_MISMATCH | IO_ERROR | OBJECT_MISSING | OBJECT_CORRUPT | BAD_DIGEST => {
+        JSON_SYNTAX | SCHEMA_MISMATCH | IO_ERROR | OBJECT_MISSING | OBJECT_CORRUPT | BAD_DIGEST
+        | PROJECT_LOCKED | REVISION_CONFLICT | REVISION_NOT_FOUND => {
             checks::OBJECT_STORE
         }
         BAD_RANGE | RANGE_OUT_OF_TAKE | TICK_OFF_FRAME | KEY_ORDER | MISSING_ROOT
@@ -251,7 +252,7 @@ pub fn check_of(code: &str) -> &'static str {
         BEAT_STATE_MISMATCH => checks::STORY_STATE,
         APPROVAL_INCOMPLETE => checks::APPROVAL,
         PATCH_BASE_PENDING | PATCH_STALE | PATCH_SCOPE | PATCH_LOCKED | PATCH_NO_TARGET
-        | PATCH_CONTEXT_MISSING | PATCH_NOT_APPLICABLE => checks::PATCH_GATE,
+        | PATCH_CONTEXT_MISSING | PATCH_NOT_APPLICABLE | PATCH_RESULT_INVALID => checks::PATCH_GATE,
         AXIS_MISMATCH | BONE_LENGTH | BEND_SIDE | CONTACT_RESIDUAL | PHASE_MISMATCH => {
             checks::LAB_FIXTURE
         }
@@ -3307,7 +3308,8 @@ pub fn validate_patch(patch: &Patch, take: &Take, current: &Digest) -> Vec<Issue
 
 /// Cổng áp bản vá với ngữ cảnh đầy đủ. `baseHash` được so với digest hiện hành của đúng tài liệu
 /// mà phép đổi sửa ([`PatchOp::base`]): take, đối tượng cảnh trong manifest, hoặc tranh `from`.
-/// Phạm vi phụ thuộc thực tế (các khung đổi theo) do bộ giải kiểm ở mốc sau.
+/// Phạm vi phụ thuộc thực tế (các khung đổi theo sau khi giải lại) do [`crate::patch::preview_patch`]
+/// đo; cổng này chỉ kiểm tĩnh.
 pub fn validate_patch_in(patch: &Patch, ctx: &PatchContext) -> Vec<Issue> {
     patch_gate(patch, ctx, None)
 }
