@@ -89,6 +89,16 @@ FFmpeg xác nhận clip tham khảo có 3.075 khung, 30 fps và dài 102,5 giây
 
 ## Chỉ tiêu và cách kiểm
 
+> **Quyết định của chủ dự án, ngày 09.12.2026:** mọi việc chạy và duyệt qua chính app 2D Animation
+> Studio (giao diện desktop, CLI/MCP `studio-mcp`) là đủ.
+>
+> - **Duyệt trong app.** Chủ dự án là người duyệt và duyệt ngay trong app. Màn hình duyệt của M4
+>   được đưa lên làm sớm: xem khung có lỗi, chọn Duyệt, Ngoại lệ hoặc Yêu cầu sửa, kèm lý do và
+>   phạm vi, rồi ghi vào dữ liệu dự án.
+> - **Cổng v1 chỉ dựa vào app.** Các kiểm bằng công cụ hoặc người ngoài app trở thành tùy chọn và
+>   không chặn phát hành: nhập Resolve trên Windows, đối chiếu Blender, người xem mù, đóng gói
+>   Windows. Nếu có làm thì ghi kết quả làm bằng chứng bổ sung, còn nếu không làm thì ghi `OPTIONAL`.
+
 | Hạng mục | Cổng nghiệm thu v1 |
 | --- | --- |
 | Bộ cảnh chuẩn | T01–T06, T09 và T10 có ca đạt, ca cài lỗi và bằng chứng. T07–T08 là điều kiện mở rộng P1. Các phim v5 hiện có vẫn parse/round-trip và render theo baseline đã lưu. |

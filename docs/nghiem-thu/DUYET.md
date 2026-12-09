@@ -1,5 +1,9 @@
 # Hàng đợi duyệt của người
 
+> **Quyết định 09.12.2026:** việc duyệt sẽ làm **ngay trong app** (màn hình duyệt đưa lên làm sớm).
+> Tệp này chỉ là danh sách tạm, dùng tới khi màn hình duyệt xong. Các mục C (Windows/Resolve) và
+> D (người xem mù) là **tùy chọn, không chặn phát hành v1**.
+
 Đây là các việc mà máy không được tự nhận là đã đạt. Người dùng (chủ dự án) đảm nhận vai người
 duyệt, kiêm duyệt mỹ thuật, người dựng và người nghiệm thu.
 
