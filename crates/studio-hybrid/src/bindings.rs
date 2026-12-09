@@ -21,6 +21,9 @@ pub const EXTRA_CHECKS: &[&str] = &[
     checks::PATCH_GATE,
     checks::LAB_FIXTURE,
     checks::CUT_CONTINUITY,
+    checks::ART_IMPORT,
+    checks::ART_OBJECTS,
+    checks::LAYER_PLAN,
     checks::OTHER,
 ];
 

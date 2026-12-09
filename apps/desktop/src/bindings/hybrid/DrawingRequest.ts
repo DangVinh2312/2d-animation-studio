@@ -22,4 +22,12 @@ anchors: Array<string>, preserve: Array<string>,
 /**
  * Các lớp phải giao riêng; ít nhất một.
  */
-layers: Array<string>, unknowns: Array<string>, acceptance: Array<string>, };
+layers: Array<string>, unknowns: Array<string>, acceptance: Array<string>, 
+/**
+ * Khung đại diện (đầu, giữa, tệ nhất, cuối) để họa sĩ xem.
+ */
+frames?: Array<number>, 
+/**
+ * Bằng chứng đo: góc nhìn, góc khớp, shot, góc tranh gần nhất.
+ */
+evidence?: Array<string>, };

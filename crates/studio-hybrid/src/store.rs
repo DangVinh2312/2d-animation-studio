@@ -18,7 +18,7 @@ use crate::canon;
 use crate::ids::{Digest, Pin};
 use crate::issue::{codes, Issue, ValidationReport};
 use crate::library::{Bundle, Library, Versioned};
-use crate::model::{HybridManifest, V5Snapshot, SCHEMA_VERSION};
+use crate::model::{HybridManifest, RightPurpose, V5Snapshot, SCHEMA_VERSION};
 use crate::validate;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -291,11 +291,14 @@ impl HybridStore {
         let take_pins: Vec<Pin> = manifest.scenes.iter().map(|s| s.take.clone()).collect();
         let mut takes = Vec::new();
         load(self, &take_pins, &mut takes, &mut issues);
+        let mut drafts = Vec::new();
+        load(self, &manifest.drafts, &mut drafts, &mut issues);
         Ok((
             Bundle {
                 manifest,
                 takes,
                 library,
+                drafts,
             },
             issues,
         ))
@@ -308,9 +311,15 @@ impl HybridStore {
     /// đọc là `FAILED` và `V5_LINK` là `NOT_RUN`; không bao giờ coi là đạt. Chỉ lỗi manifest mới
     /// trả `Err`.
     pub fn check(&self) -> Result<ValidationReport, Issue> {
+        self.check_for(None)
+    }
+
+    /// Như [`HybridStore::check`], thêm cổng quyền `RIGHTS_PURPOSE` cho mục đích `purpose` (ví dụ
+    /// `commercial_film` trước khi xuất phim).
+    pub fn check_for(&self, purpose: Option<RightPurpose>) -> Result<ValidationReport, Issue> {
         let (bundle, load_issues) = self.load_bundle()?;
         let v5 = self.read_v5_snapshot();
-        let mut report = validate::validate_bundle(&bundle, v5.as_ref().ok());
+        let mut report = validate::validate_bundle_for(&bundle, v5.as_ref().ok(), purpose);
         report.record(
             CHECK_OBJECT_STORE,
             format!("Đọc và kiểm SHA-256 các đối tượng được ghim dưới {OBJECTS_DIR}"),
@@ -321,14 +330,105 @@ impl HybridStore {
             format!("Đọc {V5_PROJECT_PATH} của dự án v5 (chỉ đọc)"),
             v5.err().into_iter().collect(),
         );
+        let drawings = bundle.library.drawings.len();
+        let drafts = bundle.drafts.len();
+        if drawings + drafts == 0 {
+            report.not_run(
+                validate::checks::ART_OBJECTS,
+                "Không có tranh hay bản nháp nào nên chưa có ảnh nào để đọc",
+            );
+        } else {
+            report.record(
+                validate::checks::ART_OBJECTS,
+                format!(
+                    "Đọc, kiểm SHA-256 và dò PNG của mọi lớp, mặt nạ ({drawings} tranh) và ảnh \
+                     phẳng ({drafts} bản nháp)"
+                ),
+                self.art_object_issues(&bundle),
+            );
+        }
         Ok(report)
+    }
+
+    /// Lỗi của các ảnh mà tranh và bản nháp trỏ tới: thiếu/hỏng trong kho, không phải PNG RGBA
+    /// 8 bit, hoặc khác kích thước canvas.
+    pub fn art_object_issues(&self, bundle: &Bundle) -> Vec<Issue> {
+        let mut issues = Vec::new();
+        let mut probe = |doc: String, part: &str, digest: &Digest, w: u32, h: u32| {
+            let at = |i: Issue| i.ids([doc.clone(), part.to_string()]);
+            let bytes = match self.get_object(digest) {
+                Ok(b) => b,
+                Err(i) => {
+                    let mut i = at(i);
+                    i.ids.truncate(2);
+                    issues.push(i.evidence(digest.as_str()));
+                    return;
+                }
+            };
+            match crate::art::png::probe_png(&bytes) {
+                Err(i) => issues.push(at(i)),
+                Ok(info) if info.width != w || info.height != h => issues.push(
+                    Issue::block(codes::PNG_SIZE_MISMATCH, "Ảnh trong kho khác kích thước canvas")
+                        .ids([doc.clone(), part.to_string()])
+                        .evidence(format!(
+                            "png={}x{} canvas={w}x{h}",
+                            info.width, info.height
+                        )),
+                ),
+                Ok(_) => {}
+            }
+        };
+        for d in &bundle.library.drawings {
+            let (w, h) = (d.canvas.width, d.canvas.height);
+            for l in &d.layers {
+                if let Some(p) = &l.pixels {
+                    probe(d.doc_ref().to_string(), &l.id, p, w, h);
+                }
+            }
+            for m in &d.masks {
+                if let Some(p) = &m.pixels {
+                    probe(d.doc_ref().to_string(), &m.id, p, w, h);
+                }
+            }
+        }
+        for d in &bundle.drafts {
+            probe(
+                d.doc_ref().to_string(),
+                "source",
+                &d.source,
+                d.canvas.width,
+                d.canvas.height,
+            );
+        }
+        // Phát lại phát hiện lúc nhập đã lưu trong chỉ mục bộ tranh (Asset.sha256 → "@index").
+        for a in &bundle.library.assets {
+            let Some(sha) = &a.sha256 else { continue };
+            let Ok(bytes) = self.get_object(sha) else { continue };
+            let Ok(index) = serde_json::from_slice::<crate::model::ArtSetIndex>(&bytes) else {
+                continue;
+            };
+            if index.schema != crate::model::ARTSET_INDEX_SCHEMA {
+                continue;
+            }
+            for i in index.import_issues {
+                let mut i = i.evidence(format!("ghi lúc nhập bộ tranh {}", a.doc_ref()));
+                i.check = validate::checks::ART_OBJECTS.to_string();
+                issues.push(i);
+            }
+        }
+        issues
     }
 
     /// Như [`HybridStore::check`] nhưng LUÔN trả báo cáo: manifest không đọc được thành phép kiểm
     /// `MANIFEST_READ` ở trạng thái `FAILED`, các phép kiểm còn lại là `NOT_RUN`. Dùng cho UI và
     /// CLI, nơi cần một kết quả để hiển thị thay vì một lỗi rời.
     pub fn check_report(&self) -> ValidationReport {
-        match self.check() {
+        self.check_report_for(None)
+    }
+
+    /// Như [`HybridStore::check_report`] với cổng quyền cho mục đích `purpose`.
+    pub fn check_report_for(&self, purpose: Option<RightPurpose>) -> ValidationReport {
+        match self.check_for(purpose) {
             Ok(mut report) => {
                 report.record(
                     CHECK_MANIFEST_READ,
@@ -354,6 +454,7 @@ impl HybridStore {
                     validate::checks::RIGHTS_PURPOSE,
                     CHECK_OBJECT_STORE,
                     CHECK_V5_PROJECT_READ,
+                    validate::checks::ART_OBJECTS,
                 ] {
                     report.not_run(name, reason);
                 }
@@ -682,9 +783,13 @@ mod tests {
         assert_eq!(status(&report, validate::checks::V5_LINK), CheckStatus::Validated);
         // Fixture chưa có tranh; các phép cần bộ giải vẫn hiện là NOT_RUN.
         assert_eq!(report.badge(), CheckStatus::NeedDrawing);
-        // NOT_RUN: các phép cần bộ giải/camera/renderer, cùng 5 phép chưa có đối tượng để kiểm
-        // (tranh, tài sản, nhịp kể, cảnh đã duyệt, mục đích sử dụng).
-        assert_eq!(report.not_run_checks().len(), validate::checks::DEFERRED.len() + 5);
+        // NOT_RUN: các phép cần bộ giải/camera/renderer, cùng 6 phép chưa có đối tượng để kiểm
+        // (tranh, tài sản, nhịp kể, cảnh đã duyệt, mục đích sử dụng, ảnh của tranh).
+        assert_eq!(report.not_run_checks().len(), validate::checks::DEFERRED.len() + 6);
+        assert_eq!(
+            status(&report, validate::checks::ART_OBJECTS),
+            CheckStatus::NotRun
+        );
         let full = store.check_report();
         assert_eq!(status(&full, CHECK_MANIFEST_READ), CheckStatus::Validated);
         assert_eq!(full.checks.len(), report.checks.len() + 1);

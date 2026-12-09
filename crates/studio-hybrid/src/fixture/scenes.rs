@@ -1218,3 +1218,215 @@ pub fn t01_with(p: &Proportions, opt: &WalkOptions) -> Result<WalkScene, Issue> 
         step,
     })
 }
+
+// =============================================================================================
+// T02: khuỷu từ duỗi tới gập sâu, bàn tay đi qua mặt.
+
+/// Số khung của T02.
+pub const T02_FRAMES: i64 = 48;
+
+/// Yaw (độ, quanh trục đứng, từ hướng mặt +Y của Lan) của máy thứ hai `elbow-side`.
+pub const SIDE_YAW_DEG: f64 = 50.0;
+
+/// Độ cao (độ) của máy `elbow-side`.
+pub const SIDE_PITCH_DEG: f64 = 10.0;
+
+/// Khung khóa của tay phải Lan và góc gập khuỷu đích (độ) tại đó.
+pub const T02_KEYS: [(i64, f64); 5] = [(0, 8.0), (16, 60.0), (28, 110.0), (40, 140.0), (47, 140.0)];
+
+/// Tùy chọn của T02; mặc định là cảnh đúng.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ElbowOptions {
+    /// Pole của tay phải trỏ ra TRƯỚC–LÊN (ngược rig) suốt take: khuỷu gập ngược phía tranh.
+    pub pole_flip: bool,
+    /// Thêm cảnh `elbow-back` nhìn từ sau lưng (ngoài miền góc của bộ tranh thử).
+    pub back_camera: bool,
+}
+
+/// Cảnh T02 đã dựng.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ElbowScene {
+    pub proportions: Proportions,
+    pub take: Take,
+    pub characters: Vec<Character>,
+    pub style: Style,
+    /// `(ID cảnh, shot)`: mỗi góc máy là một cảnh riêng phủ cả take — `elbow-3q` (shot `c3q`,
+    /// phối cảnh), `elbow-side` (shot `cside`, trực giao) và `elbow-back` (shot `cback`) khi bật
+    /// [`ElbowOptions::back_camera`]. ID shot (và camera) khác nhau để không `PIN_CONFLICT`.
+    pub scenes: Vec<(String, HybridShot)>,
+}
+
+impl ElbowScene {
+    pub fn library(&self) -> Library {
+        Library {
+            characters: self.characters.clone(),
+            styles: vec![self.style.clone()],
+            ..Library::default()
+        }
+    }
+}
+
+/// Shot một camera phối cảnh nhìn `target` từ `eye`, ảnh 1920×1080, `fy` pixel.
+fn perspective_shot(id: &str, range: TickRange, eye: Vec3, target: Vec3, fy: f64) -> HybridShot {
+    let mut shot = camera_shot(id, range, eye, target, 1.0, None);
+    shot.camera.projection = Projection::Perspective {
+        fx: fy,
+        fy,
+        cx: 960.0,
+        cy: 540.0,
+        near: 0.05,
+        far: 30.0,
+    };
+    shot
+}
+
+/// T02 đúng trên tỷ lệ `p`.
+pub fn t02_elbow(p: &Proportions) -> Result<ElbowScene, Issue> {
+    t02_with(p, &ElbowOptions::default())
+}
+
+/// T02 trên tỷ lệ `p`: Lan đứng yên nhìn +Y, hai bàn chân khóa đế; cổ tay phải theo đích IK thế
+/// giới đi từ buông thẳng (gập 8°) qua ngực (60°), ngang chân mày trước nửa phải của mặt (110°)
+/// tới trước cằm (140°, giữ tới hết take). Mỗi đích là `S + d(θ)·hướng(aim − S)` với `d(θ)` là khoảng
+/// vai–cổ tay khi khuỷu gập `θ`, nên góc gập do IK giải đúng bằng `θ` ở các khung khóa. Mọi điểm
+/// ngắm tính theo tỷ lệ của chính nhân vật.
+pub fn t02_with(p: &Proportions, opt: &ElbowOptions) -> Result<ElbowScene, Issue> {
+    let fps = Fps::F24;
+    let n = T02_FRAMES;
+    let full = TickRange::from_frames(fps, 0, n);
+    let character = biped("lan", p, BodySide::Right);
+    let shoulder = Vec3::new(p.shoulder_half, 0.0, p.shoulder_z);
+    let head = p.height - p.shoulder_z;
+    let k = p.height / 1.65;
+    // Điểm ngắm (thế giới, Lan đứng tại gốc nhìn +Y).
+    // Bàn tay đi trước nửa phải của mặt (không băng qua đường giữa) để cánh tay trên giữ gần mặt
+    // phẳng dọc: máy ngang vẫn thấy cánh tay nghiêng, không nhìn dọc theo xương.
+    let aims = [
+        shoulder + Vec3::new(0.02 * k, 0.06 * k, -1.0),
+        Vec3::new(0.10 * k, 0.24 * k, p.shoulder_z - 0.12 * head),
+        Vec3::new(0.06 * k, 0.18 * k, p.shoulder_z + 0.72 * head),
+        Vec3::new(0.03 * k, 0.14 * k, p.shoulder_z + 0.30 * head),
+        Vec3::new(0.03 * k, 0.14 * k, p.shoulder_z + 0.30 * head),
+    ];
+    let mut keys = Vec::new();
+    for (i, ((frame, flex), aim)) in T02_KEYS.iter().zip(aims).enumerate() {
+        let dir = (aim - shoulder)
+            .normalized()
+            .ok_or_else(|| fixture_issue("Điểm ngắm T02 trùng vai"))?;
+        let target = shoulder + dir * distance_at(p.upper_arm, p.forearm, *flex);
+        let interp = if i + 1 == T02_KEYS.len() {
+            Interp::Hold
+        } else {
+            Interp::Smoothstep
+        };
+        keys.push(key(fps, *frame, target, None, interp));
+    }
+    let ik = crate::model::IkTarget {
+        id: "lan.reach".to_string(),
+        chain: LimbChain::ArmRight,
+        range: full,
+        space: TargetSpace::World,
+        keys,
+        pole: opt.pole_flip.then(|| Vec3::new(0.0, 0.6, 0.8)),
+        blend_in: Tick(0),
+        blend_out: Tick(0),
+        priority: 0,
+    };
+    let supports = [BodySide::Left, BodySide::Right]
+        .into_iter()
+        .map(|side| SupportSpan {
+            id: format!("lan.stand.{}", side.suffix()),
+            side,
+            part: FootPart::Sole,
+            range: full,
+            surface: floor(),
+            anchor: None,
+            tolerance: 0.005,
+        })
+        .collect();
+    let actor = ActorTrack {
+        id: "lan".to_string(),
+        character: character.doc_ref(),
+        root: vec![TransformKey {
+            tick: full.start,
+            transform: Transform::IDENTITY,
+            interp: Interp::Hold,
+        }],
+        poses: Vec::new(),
+        ik_targets: vec![ik],
+        supports,
+        gaze: Vec::new(),
+        travel: vec![TravelSpan {
+            range: full,
+            intent: TravelIntent::InPlace,
+            direction: None,
+        }],
+    };
+    let take = Take {
+        id: format!("t02-{}", p.name),
+        version: 1,
+        fps,
+        range: full,
+        stage: floor_stage(),
+        actors: vec![actor],
+        props: Vec::new(),
+        contacts: Vec::new(),
+        events: Vec::new(),
+        locks: Vec::new(),
+        note: format!("T02 khuỷu duỗi → gập sâu, bàn tay qua mặt, tỷ lệ {}", p.name),
+    };
+    // Máy 3/4: phối cảnh, yaw 35° về phía phải Lan, cao 8°, `h ≈ 1,1` chiều cao ảnh.
+    let target = Vec3::new(0.0, 0.0, 0.72 * p.height);
+    let dist = 2.6 * p.height;
+    let (yaw, pitch) = (35f64.to_radians(), 8f64.to_radians());
+    let eye = target
+        + Vec3::new(yaw.sin() * pitch.cos(), yaw.cos() * pitch.cos(), pitch.sin()) * dist;
+    let fy = 1.1 * 1080.0 * dist / p.height;
+    // Máy thứ hai: trực giao, yaw 50°, cao 10° (máy 3/4 là phối cảnh, yaw 35°, cao 8°). Đã quét
+    // yaw 50–100°, cao 0–35° (đo bằng `hybrid render`):
+    // - ngang hẳn (90°/0°) nhìn dọc trục bản lề khuỷu: hệ tay pitch ≈ 75–87°, ngoài miền tranh tay
+    //   [−75, 75] → NEED_DRAWING (dáng dài 1 khung, chibi 22 khung) — đó là ca phiếu yêu cầu tranh;
+    // - yaw ≥ 55° chọn tranh chân `side`, vẽ chồng hai chân; trọng số lưới theo khoảng cách canvas
+    //   không tách được chân gần/xa nên IMAGE_ANCHOR_ERROR ở hông/cổ chân khi máy lệch khỏi ngang;
+    // - chibi luôn còn BEND_SIDE_MISMATCH ở khung ~27–33 (tranh `q.bent` gập sai phía khi nhìn từ
+    //   máy này) — giới hạn của bộ tranh thử, báo trung thực.
+    let (side_yaw, side_pitch) = (SIDE_YAW_DEG.to_radians(), SIDE_PITCH_DEG.to_radians());
+    let mut scenes = vec![
+        ("elbow-3q".to_string(), perspective_shot("c3q", full, eye, target, fy)),
+        (
+            "elbow-side".to_string(),
+            camera_shot(
+                "cside",
+                full,
+                Vec3::new(
+                    5.0 * side_yaw.sin() * side_pitch.cos(),
+                    5.0 * side_yaw.cos() * side_pitch.cos(),
+                    0.7 * p.height + 5.0 * side_pitch.sin(),
+                ),
+                Vec3::new(0.0, 0.0, 0.7 * p.height),
+                0.9 * p.height,
+                None,
+            ),
+        ),
+    ];
+    if opt.back_camera {
+        scenes.push((
+            "elbow-back".to_string(),
+            camera_shot(
+                "cback",
+                full,
+                Vec3::new(0.0, -5.0, 0.6 * p.height),
+                Vec3::new(0.0, 0.0, 0.6 * p.height),
+                1.1 * p.height,
+                None,
+            ),
+        ));
+    }
+    Ok(ElbowScene {
+        proportions: p.clone(),
+        take,
+        characters: vec![character],
+        style: lab_style(),
+        scenes,
+    })
+}

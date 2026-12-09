@@ -72,6 +72,7 @@ fn bundle_of(take: Take, library: Library, w: &LabWorld) -> Bundle {
         manifest,
         takes: vec![take],
         library,
+        drafts: vec![],
     }
 }
 
@@ -514,6 +515,8 @@ fn an_empty_project_never_reads_as_cleared_for_release() {
         source: "incoming/ref.png".into(),
         sha256: Some(canon::digest_bytes(b"ref")),
         license_evidence: "Thư từ chối cấp quyền".into(),
+        rights_holder: None,
+        license: None,
         attribution: String::new(),
         acquired: None,
         rights: studio_hybrid::model::Rights {

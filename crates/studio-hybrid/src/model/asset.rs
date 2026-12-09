@@ -88,6 +88,14 @@ model!(
         pub approval: Approval,
         #[serde(default)]
         pub tags: Vec<String>,
+        /// Chủ sở hữu quyền (người hoặc tổ chức).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub rights_holder: Option<String>,
+        /// Mã hoặc tên giấy phép, ví dụ `project-owned`, `CC0-1.0`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub license: Option<String>,
     }
 );
 
@@ -150,12 +158,33 @@ model!(
         #[serde(default)]
         pub tolerances: InkTolerances,
         pub approval: Approval,
+        /// Màu nét `#rrggbb`; bỏ trống là `#1c1c1c`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub ink_color: Option<String>,
+        /// Nhóm nét trong (`Stroke.class`) được phép vẽ; nét `inner` khác bị bỏ qua.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<String>>", optional)]
+        pub inner_allowed: Vec<String>,
     }
 );
+
+/// Màu nét mặc định khi phong cách không nêu `inkColor`.
+pub const DEFAULT_INK_COLOR: &str = "#1c1c1c";
+
+/// Màu dạng `#rrggbb` (chữ thường hoặc hoa) có hợp lệ không.
+pub fn is_hex_color(s: &str) -> bool {
+    s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit())
+}
 
 impl Style {
     pub fn doc_ref(&self) -> DocRef {
         DocRef::new(self.id.clone(), self.version)
+    }
+
+    /// Màu nét thực dùng.
+    pub fn ink(&self) -> &str {
+        self.ink_color.as_deref().unwrap_or(DEFAULT_INK_COLOR)
     }
 }
 

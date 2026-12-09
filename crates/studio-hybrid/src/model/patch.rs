@@ -205,6 +205,14 @@ model!(
         #[serde(default)]
         pub unknowns: Vec<String>,
         pub acceptance: Vec<String>,
+        /// Khung đại diện (đầu, giữa, tệ nhất, cuối) để họa sĩ xem.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<i32>>", optional)]
+        pub frames: Vec<i64>,
+        /// Bằng chứng đo: góc nhìn, góc khớp, shot, góc tranh gần nhất.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<String>>", optional)]
+        pub evidence: Vec<String>,
     }
 );
 

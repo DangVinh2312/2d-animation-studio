@@ -2,6 +2,7 @@
 
 /**
  * Mốc 2D của tranh, ứng với một khớp hoặc socket của rig của chủ sở hữu. Với chủ là nhân vật,
- * `bone` và `socket` phải có trong `Character`; với chủ là đạo cụ chỉ dùng `socket`.
+ * `bone` và `socket` phải có trong `Character`; với chủ là đạo cụ chỉ dùng `socket`, gồm cả
+ * hai mốc giả `@center` (tâm hộp va chạm) và `@corner<i>` (`i` = 0..7).
  */
 export type Landmark = { id: string, position: [number, number], bone?: string, socket?: string, };

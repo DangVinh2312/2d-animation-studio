@@ -255,6 +255,8 @@ pub(crate) fn lab_style() -> Style {
         exposure_frames: vec![1, 2, 3, 6],
         tolerances: InkTolerances::default(),
         approval: Approval::Draft,
+        ink_color: None,
+        inner_allowed: Vec::new(),
     }
 }
 

@@ -179,6 +179,117 @@ pub mod codes {
     /// Hướng thân của diễn viên trên màn hình đổi trái/phải qua cú cắt.
     pub const CUT_SCREEN_FLIP: &str = "CUT_SCREEN_FLIP";
 
+    // Nhập tranh 2D (E02)
+    /// Tệp lớp, SVG hoặc ảnh phẳng mà bộ tranh khai báo không có trên đĩa.
+    pub const ART_FILE_MISSING: &str = "ART_FILE_MISSING";
+    /// Đường dẫn trong bộ tranh không an toàn: tuyệt đối, có `..`, `\`, ký tự lạ, hoặc symlink ra
+    /// ngoài thư mục bộ tranh.
+    pub const ART_PATH_UNSAFE: &str = "ART_PATH_UNSAFE";
+    /// PNG hỏng hoặc cụt.
+    pub const PNG_DECODE: &str = "PNG_DECODE";
+    /// PNG không phải RGBA 8 bit (RGB, bảng màu, xám không alpha, 16 bit).
+    pub const PNG_NO_ALPHA: &str = "PNG_NO_ALPHA";
+    /// Kích thước PNG khác canvas của tranh.
+    pub const PNG_SIZE_MISMATCH: &str = "PNG_SIZE_MISMATCH";
+    /// PNG quá lớn (cạnh > 8192 hoặc > 33 554 432 điểm ảnh).
+    pub const PNG_TOO_LARGE: &str = "PNG_TOO_LARGE";
+    /// PNG có chunk màu (`iCCP`, `gAMA`, `cHRM`, `sRGB`) bị bỏ qua; ảnh được coi là sRGB.
+    pub const PNG_COLOR_IGNORED: &str = "PNG_COLOR_IGNORED";
+    /// SVG không phải XML hợp lệ, thẻ không đóng hoặc tệp quá 4 MiB.
+    pub const SVG_SYNTAX: &str = "SVG_SYNTAX";
+    /// Phần tử, thuộc tính hoặc lệnh path nằm ngoài tập con SVG được nhận.
+    pub const SVG_UNSUPPORTED: &str = "SVG_UNSUPPORTED";
+    /// `data-widths` khác số điểm trên đường.
+    pub const SVG_WIDTHS_MISMATCH: &str = "SVG_WIDTHS_MISMATCH";
+    /// `path` thiếu `id`, thiếu `data-layer` hoặc trỏ lớp không có trong tranh.
+    pub const SVG_STROKE_UNBOUND: &str = "SVG_STROKE_UNBOUND";
+    /// Mẫu nét hoặc mốc nằm ngoài mọi tam giác của lưới nghỉ.
+    pub const STROKE_OUTSIDE_MESH: &str = "STROKE_OUTSIDE_MESH";
+    /// Hệ của miền góc trong bộ tranh khác `ViewSpec.space` của góc tranh.
+    pub const VIEW_SPACE_MISMATCH: &str = "VIEW_SPACE_MISMATCH";
+    /// Lỗ trong suốt kín trong lớp tô của ảnh nguồn.
+    pub const ART_ALPHA_HOLE: &str = "ART_ALPHA_HOLE";
+    /// Ảnh phẳng được lưu thành bản nháp chờ họa sĩ (không phải tranh dùng được).
+    pub const DRAWING_DRAFT: &str = "DRAWING_DRAFT";
+    /// Mốc của tranh nằm ngoài canvas.
+    pub const LANDMARK_OUTSIDE_CANVAS: &str = "LANDMARK_OUTSIDE_CANVAS";
+    /// Mối nối khai báo đầu hở không có trong `Stroke.openEnds` hoặc `Style.openAllowed`.
+    pub const OPEN_END_UNDECLARED: &str = "OPEN_END_UNDECLARED";
+    /// Hai tranh cùng vùng, cùng góc có dải chồng miền tư thế hẹp hơn hai lần dải trễ.
+    pub const POSE_BAND_NARROW: &str = "POSE_BAND_NARROW";
+    /// Miền tư thế các tranh của một góc không phủ miền gập `Limb.flexDeg`.
+    pub const POSE_GAP: &str = "POSE_GAP";
+    /// `PoseDomain.joint` không phải khớp giữa của chi (v1 chỉ đo được góc gập).
+    pub const POSE_JOINT_UNSUPPORTED: &str = "POSE_JOINT_UNSUPPORTED";
+    /// Hở lớn hơn `gapW·w` tại mối phải liền.
+    pub const INK_GAP: &str = "INK_GAP";
+    /// Lệch tiếp tuyến lớn hơn `tangentDeg` tại mối `smooth`.
+    pub const INK_TANGENT: &str = "INK_TANGENT";
+    /// Nhảy bề rộng nét lớn hơn `widthJump` tại mối nối.
+    pub const INK_WIDTH_JUMP: &str = "INK_WIDTH_JUMP";
+    /// Nét trong không thuộc `Style.innerAllowed` nên sẽ không được vẽ.
+    pub const INNER_STROKE_SKIPPED: &str = "INNER_STROKE_SKIPPED";
+    /// Không có tranh dùng được cho vùng tại khung (góc, gương, tư thế, nắm, lớp hoặc quyền).
+    pub const NEED_DRAWING: &str = "NEED_DRAWING";
+    /// Góc tranh được dựng bằng lật gương một góc khác (ghi chú hoặc cần duyệt theo chính sách).
+    pub const MIRROR_USED: &str = "MIRROR_USED";
+    /// Vùng đổi tranh quá một lần trong cửa sổ `FLICKER_WINDOW_FRAMES` khung.
+    pub const SELECTION_FLICKER: &str = "SELECTION_FLICKER";
+    /// Góc tranh của một hệ đổi giữa shot (ghi chú cho người duyệt).
+    pub const VIEW_SWITCH_IN_SHOT: &str = "VIEW_SWITCH_IN_SHOT";
+    /// Tranh bị loại khỏi lần dựng vì quyền hoặc duyệt không đủ cho mục đích.
+    pub const RIGHTS_EXCLUDED: &str = "RIGHTS_EXCLUDED";
+    /// Phía gập trên ảnh ngược `PoseDomain.bendSign` của mọi tranh hợp miền tư thế.
+    pub const BEND_SIDE_MISMATCH: &str = "BEND_SIDE_MISMATCH";
+    /// Lớp ngón không nằm trước vật hoặc lớp lòng tay không nằm sau vật khi đang nắm.
+    pub const FINGER_ORDER: &str = "FINGER_ORDER";
+    /// Luật thứ tự lớp của shot đảo thứ tự theo độ sâu (ghi chú).
+    pub const LAYER_RULE_OVERRIDES_DEPTH: &str = "LAYER_RULE_OVERRIDES_DEPTH";
+    // M2 bước III (E07): dựng hình cuối.
+    /// Tam giác thấy được của lưới bị lật (diện tích có dấu đổi dấu) sau biến dạng.
+    pub const MESH_FLIP: &str = "MESH_FLIP";
+    /// Tam giác thấy được của lưới bị ép gần như mất diện tích (tỷ lệ diện tích < 0,1).
+    pub const MESH_COLLAPSE: &str = "MESH_COLLAPSE";
+    /// Độ giãn dọc/ngang của khung xương 2D ngoài `[0,6; 1,4]`.
+    pub const DEFORM_STRETCH: &str = "DEFORM_STRETCH";
+    /// Nét viền (ngoài/che) cắt ngang trục chi trong dải khớp: khớp lộ.
+    pub const JOINT_SEAM: &str = "JOINT_SEAM";
+    /// Nét kín bao quanh khớp trong khi phong cách cấm `joint_ring`.
+    pub const JOINT_RING: &str = "JOINT_RING";
+    /// Lỗ alpha kín trong dải khớp của hình cuối.
+    pub const ALPHA_HOLE: &str = "ALPHA_HOLE";
+    /// Mối nét hở có chủ đích theo phong cách (ghi chú, không phải lỗi).
+    pub const INK_OPEN_ALLOWED: &str = "INK_OPEN_ALLOWED";
+    /// Nét rung theo pháp tuyến giữa hai khung liền nhau sau khi bù chuyển động.
+    pub const INK_BOIL: &str = "INK_BOIL";
+    /// Bề mặt xa hơn được vẽ đè bề mặt gần hơn mà không có luật nào cho phép.
+    pub const LAYER_ORDER_DEPTH_CONFLICT: &str = "LAYER_ORDER_DEPTH_CONFLICT";
+    /// Mốc nắm trên hình cuối lệch đích chiếu quá `max(1 px, 0,003h)`.
+    pub const IMAGE_ANCHOR_ERROR: &str = "IMAGE_ANCHOR_ERROR";
+    /// Viền sáng ở mép alpha khi ghép trên nền tối.
+    pub const ALPHA_FRINGE: &str = "ALPHA_FRINGE";
+    /// Nét mảnh hơn 0,5 px khi xem ở cỡ 25% (ghi chú).
+    pub const INK_TOO_THIN: &str = "INK_TOO_THIN";
+    // M2 nghiệm thu: sửa phát hiện của review.
+    /// Hình bù chưa được người vẽ duyệt đang được áp (chỉ bản xem thử; bản xuất bỏ qua).
+    pub const CORRECTIVE_NOT_APPROVED: &str = "CORRECTIVE_NOT_APPROVED";
+    /// Góc nhìn của chi lệch hẳn khỏi góc của thân trong khi thiếu tranh: có thể pole/nhánh IK bị lật (ghi chú).
+    pub const POSE_FLIP_SUSPECT: &str = "POSE_FLIP_SUSPECT";
+    /// Tranh tay nắm có lớp `fingers.front` không phủ điểm nắm hoặc không vươn xa hơn lòng tay (đổi nhãn lớp).
+    pub const GRIP_LAYER_MISMATCH: &str = "GRIP_LAYER_MISMATCH";
+    /// Khoảng cách hai mốc của một khung xương 2D trên canvas dài hơn xương của rig (mốc đặt sai).
+    pub const LANDMARK_SCALE: &str = "LANDMARK_SCALE";
+    /// Ngưỡng của phong cách nới quá ngưỡng v1 mà không qua ngoại lệ có người duyệt.
+    pub const STYLE_TOLERANCE_LOOSENED: &str = "STYLE_TOLERANCE_LOOSENED";
+    /// Trạng thái duyệt tự khai trong bộ tranh bị bỏ khi nhập: tranh, tài sản và hình bù về bản nháp.
+    pub const ART_APPROVAL_RESET: &str = "ART_APPROVAL_RESET";
+    /// Tệp của bộ tranh vượt giới hạn byte trước khi đọc.
+    pub const ART_FILE_TOO_LARGE: &str = "ART_FILE_TOO_LARGE";
+    /// Mối hở có chủ đích bị biến dạng làm khe hở rộng quá giới hạn.
+    pub const INK_OPEN_TOO_WIDE: &str = "INK_OPEN_TOO_WIDE";
+    /// Luồng dựng của một khung bị lỗi (panic); khung đó không có ảnh.
+    pub const RENDER_FAILED: &str = "RENDER_FAILED";
+
     /// Toàn bộ mã do crate phát ra (không gồm mã của bộ chạy lab, xem `fixture::lab::LabCode`).
     pub const ALL: &[&str] = &[
         JSON_SYNTAX,
@@ -293,6 +404,59 @@ pub mod codes {
         CUT_HOLDER_CHANGE,
         CUT_STATE_JUMP,
         CUT_SCREEN_FLIP,
+        ART_FILE_MISSING,
+        ART_PATH_UNSAFE,
+        PNG_DECODE,
+        PNG_NO_ALPHA,
+        PNG_SIZE_MISMATCH,
+        PNG_TOO_LARGE,
+        PNG_COLOR_IGNORED,
+        SVG_SYNTAX,
+        SVG_UNSUPPORTED,
+        SVG_WIDTHS_MISMATCH,
+        SVG_STROKE_UNBOUND,
+        STROKE_OUTSIDE_MESH,
+        VIEW_SPACE_MISMATCH,
+        ART_ALPHA_HOLE,
+        DRAWING_DRAFT,
+        LANDMARK_OUTSIDE_CANVAS,
+        OPEN_END_UNDECLARED,
+        POSE_BAND_NARROW,
+        POSE_GAP,
+        POSE_JOINT_UNSUPPORTED,
+        INK_GAP,
+        INK_TANGENT,
+        INK_WIDTH_JUMP,
+        INNER_STROKE_SKIPPED,
+        NEED_DRAWING,
+        MIRROR_USED,
+        SELECTION_FLICKER,
+        VIEW_SWITCH_IN_SHOT,
+        RIGHTS_EXCLUDED,
+        BEND_SIDE_MISMATCH,
+        FINGER_ORDER,
+        LAYER_RULE_OVERRIDES_DEPTH,
+        MESH_FLIP,
+        MESH_COLLAPSE,
+        DEFORM_STRETCH,
+        JOINT_SEAM,
+        JOINT_RING,
+        ALPHA_HOLE,
+        INK_OPEN_ALLOWED,
+        INK_BOIL,
+        LAYER_ORDER_DEPTH_CONFLICT,
+        IMAGE_ANCHOR_ERROR,
+        ALPHA_FRINGE,
+        INK_TOO_THIN,
+        CORRECTIVE_NOT_APPROVED,
+        POSE_FLIP_SUSPECT,
+        GRIP_LAYER_MISMATCH,
+        LANDMARK_SCALE,
+        STYLE_TOLERANCE_LOOSENED,
+        ART_APPROVAL_RESET,
+        ART_FILE_TOO_LARGE,
+        INK_OPEN_TOO_WIDE,
+        RENDER_FAILED,
     ];
 }
 

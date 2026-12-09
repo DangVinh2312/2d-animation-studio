@@ -4,4 +4,10 @@
  * Miền góc của một khớp mà tranh dùng được. `angleDeg` theo cùng định nghĩa "góc của khớp"
  * với `Corrective.angleDeg`: góc gập của khớp giữa chi (0 = duỗi), hoặc góc lắc của khớp cầu.
  */
-export type PoseDomain = { joint: string, angleDeg: [number, number], };
+export type PoseDomain = { joint: string, angleDeg: [number, number], 
+/**
+ * Chiều gập trên canvas của khớp: `+1` nếu `cross(đoạn trên, đoạn dưới) > 0` (Y xuống),
+ * `−1` nếu ngược lại. Bỏ trống: suy từ mốc canvas khi `|sin| ≥ sin 10°`, nếu không thì
+ * không ràng buộc.
+ */
+bendSign?: number, };

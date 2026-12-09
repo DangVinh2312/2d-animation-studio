@@ -17,4 +17,9 @@ order: number, parent?: string,
 /**
  * Digest của ảnh lớp (PNG alpha) trong kho đối tượng.
  */
-pixels?: Digest, };
+pixels?: Digest, 
+/**
+ * Độ lệch độ sâu khi xếp lớp (mét, dương là xa máy hơn). Chỉ dùng để xếp lớp; phép kiểm
+ * lớp–độ sâu dùng độ sâu hình học, KHÔNG cộng độ lệch này.
+ */
+depthBiasM?: number, };

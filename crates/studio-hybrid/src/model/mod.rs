@@ -85,6 +85,7 @@ macro_rules! tagged {
     };
 }
 
+mod art;
 mod asset;
 mod character;
 mod common;
@@ -98,6 +99,7 @@ mod take;
 pub mod track;
 pub mod view;
 
+pub use art::*;
 pub use asset::*;
 pub use character::*;
 pub use common::*;

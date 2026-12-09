@@ -102,9 +102,11 @@ impl Metric {
             let rank = ((0.95 * values.len() as f64).ceil() as usize).max(1);
             values[rank - 1]
         };
+        // Mẫu không hữu hạn (NaN/∞) luôn là tệ nhất: không bao giờ bị che bởi một mẫu hữu hạn.
         let mut worst: Option<(i64, f64)> = None;
         for &(f, v) in samples {
-            if worst.is_none_or(|(_, w)| v > w) {
+            let worse = |w: f64| (!v.is_finite() && w.is_finite()) || v > w;
+            if worst.is_none_or(|(_, w)| worse(w)) {
                 worst = Some((f, v));
             }
         }
@@ -260,6 +262,7 @@ pub fn record_solution(
 // ---------------------------------------------------------------------------------------------
 
 /// Một khung vi phạm của một ràng buộc.
+#[derive(Debug, Clone)]
 pub(crate) struct Violation {
     pub(crate) key: String,
     pub(crate) frame: i64,

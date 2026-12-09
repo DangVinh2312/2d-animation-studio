@@ -76,6 +76,7 @@ fn bundle_with(w: &LabWorld, edit: impl FnOnce(&mut Take, &mut Library)) -> Bund
         manifest,
         takes: vec![take],
         library,
+        drafts: vec![],
     }
 }
 
@@ -563,6 +564,8 @@ fn drawings_stay_inside_their_view_and_point_into_the_owner_rig() {
         source: "incoming/a.png".into(),
         sha256: None,
         license_evidence: String::new(),
+        rights_holder: None,
+        license: None,
         attribution: String::new(),
         acquired: None,
         rights: Rights {
@@ -1013,6 +1016,8 @@ fn the_rights_gate_only_runs_for_a_stated_purpose() {
         source: "incoming/a.png".into(),
         sha256: Some(canon::digest_bytes(id.as_bytes())),
         license_evidence: "Hợp đồng số 1".into(),
+        rights_holder: None,
+        license: None,
         attribution: String::new(),
         acquired: None,
         rights: Rights {

@@ -25,6 +25,7 @@
 //! Rust tuần tự hóa (trường có mặc định luôn có mặt). Khi UI soạn dữ liệu gửi về, trường có mặc
 //! định được phép bỏ; hằng số (mã lỗi, tên phép kiểm, tick/giây) nằm ở `hybrid/constants.ts`, sinh
 //! từ Rust khi chạy test.
+pub mod art;
 pub mod bindings;
 pub mod canon;
 pub mod clock;

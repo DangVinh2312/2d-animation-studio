@@ -4,6 +4,11 @@ import type { LandmarkOffset } from "./LandmarkOffset";
 
 /**
  * Hình bù của tranh trong một miền góc khớp.
+ *
+ * `angleDeg = [a0, a1]` cho trọng số `k(θ) = clamp((θ − a0)/(a1 − a0), 0, 1)`: dốc tuyến tính,
+ * đầy ở `a1` và giữ 1 tới hết miền tư thế của tranh. `offsets` cộng vào tọa độ nghỉ TRƯỚC khi
+ * biến dạng (hệ của vùng); `widthScale` nội suy `1 + k(θ)(widthScale − 1)`. Nếu có
+ * `replacement`, tranh thay phải mang `correctiveOf.base` trỏ về tranh này.
  */
 export type DrawingCorrective = { id: string, joint: string, angleDeg: [number, number], offsets: Array<LandmarkOffset>, 
 /**

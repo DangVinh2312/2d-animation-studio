@@ -18,4 +18,12 @@ forbidden: Array<string>, identityExceptions: Array<string>,
 /**
  * Các nhịp giữ hình cho phép, tính bằng số khung.
  */
-exposureFrames: Array<number>, tolerances: InkTolerances, approval: Approval, };
+exposureFrames: Array<number>, tolerances: InkTolerances, approval: Approval, 
+/**
+ * Màu nét `#rrggbb`; bỏ trống là `#1c1c1c`.
+ */
+inkColor?: string, 
+/**
+ * Nhóm nét trong (`Stroke.class`) được phép vẽ; nét `inner` khác bị bỏ qua.
+ */
+innerAllowed?: Array<string>, };

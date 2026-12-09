@@ -3,7 +3,8 @@ use crate::canon;
 use crate::ids::{DocRef, Pin, SocketRef};
 use crate::math::Transform;
 use crate::model::{
-    Asset, Character, Drawing, Entity, HybridManifest, Prop, PropSocket, Socket, Style, Take,
+    Asset, Character, Drawing, DrawingDraft, Entity, HybridManifest, Prop, PropSocket, Socket,
+    Style, Take,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -22,7 +23,7 @@ macro_rules! versioned {
         })*
     };
 }
-versioned!(Take, Character, Prop, Drawing, Style, Asset);
+versioned!(Take, Character, Prop, Drawing, Style, Asset, DrawingDraft);
 
 /// Các tài liệu có phiên bản đã nạp. Tra cứu theo `id@version`, duyệt tuyến tính và tất định.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -117,6 +118,19 @@ impl Library {
             .filter(move |d| d.owner == *owner && d.view == view)
     }
 
+    /// Mọi tranh của chủ sở hữu `owner`, theo thứ tự nạp.
+    pub fn drawings_of<'a>(&'a self, owner: &'a DocRef) -> impl Iterator<Item = &'a Drawing> {
+        self.drawings.iter().filter(move |d| d.owner == *owner)
+    }
+
+    /// Các vùng có tranh của chủ sở hữu `owner`, sắp xếp, không trùng.
+    pub fn regions_of(&self, owner: &DocRef) -> Vec<String> {
+        let mut v: Vec<String> = self.drawings_of(owner).map(|d| d.region.clone()).collect();
+        v.sort();
+        v.dedup();
+        v
+    }
+
     /// Nhân vật của diễn viên `actor` trong take.
     pub fn character_of(&self, take: &Take, actor: &str) -> Option<&Character> {
         self.character(&take.actor(actor)?.character)
@@ -156,6 +170,10 @@ pub struct Bundle {
     pub takes: Vec<Take>,
     #[serde(default)]
     pub library: Library,
+    /// Bản nháp từ ảnh phẳng mà manifest ghim (`drafts`); không phải tranh dùng được.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<DrawingDraft>>", optional)]
+    pub drafts: Vec<DrawingDraft>,
 }
 
 impl Bundle {
@@ -217,6 +235,7 @@ mod tests {
             }),
             takes: vec![w.take.clone()],
             library: w.library(),
+            drafts: Vec::new(),
         };
         let v = canon::to_value_checked(&bundle).unwrap();
         assert_eq!(v["takes"][0]["id"], "transfer");

@@ -5,6 +5,8 @@ mod canvas;
 mod draw;
 /// Sơ đồ xem trước của chế độ hybrid (vẽ từ khung đã chiếu của `studio-hybrid`).
 pub mod hybrid;
+/// Hình cuối của chế độ hybrid: biến dạng tranh, ghép lớp, xuất ảnh và phép kiểm trên điểm ảnh.
+pub mod hybrid_final;
 mod ink;
 mod solid;
 mod pen;

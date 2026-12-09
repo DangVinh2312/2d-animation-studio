@@ -94,6 +94,7 @@ fn bundle_with_take_range(w: &LabWorld, range: TickRange) -> (Bundle, V5Snapshot
         manifest: m,
         takes: vec![w.take.clone()],
         library: w.library(),
+        drafts: vec![],
     };
     (bundle, v5)
 }
@@ -127,6 +128,8 @@ fn drawing_references_to_missing_bones_and_sockets_are_reported() {
         source: "s".into(),
         sha256: None,
         license_evidence: "e".into(),
+        rights_holder: None,
+        license: None,
         attribution: "x".into(),
         acquired: None,
         rights: Rights {
@@ -180,6 +183,7 @@ fn drawing_references_to_missing_bones_and_sockets_are_reported() {
             order: 0,
             parent: None,
             pixels: None,
+            depth_bias_m: None,
         }],
         strokes: vec![],
         landmarks: vec![Landmark {
@@ -201,11 +205,15 @@ fn drawing_references_to_missing_bones_and_sockets_are_reported() {
             yaw_deg: [-30.0, 30.0],
             pitch_deg: [-10.0, 10.0],
             poses: vec![],
+            grips: vec![],
         },
         mirror_policy: MirrorPolicy::Forbid,
         correctives: vec![],
         exceptions: vec![],
         approval: Approval::Draft,
+        frames: vec![],
+        joins: vec![],
+        corrective_of: None,
     };
     assert_eq!(validate::validate_drawing(&base, Some(&lib)), vec![]);
     let bad_ref = |d: &Drawing| {

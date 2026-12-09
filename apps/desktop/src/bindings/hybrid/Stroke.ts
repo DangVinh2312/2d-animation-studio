@@ -17,4 +17,9 @@ corners: Array<number>,
 /**
  * ID mốc mà hai đầu nét bám vào.
  */
-anchors: Array<string>, };
+anchors: Array<string>, 
+/**
+ * Nhóm nét trong (`fold`, `cuff`, `face`…). Nét `inner` chỉ được vẽ khi `class` nằm trong
+ * `Style.innerAllowed`.
+ */
+class?: string, };

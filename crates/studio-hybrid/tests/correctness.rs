@@ -384,6 +384,8 @@ fn sample_asset() -> Asset {
         source: "art/sleeve.kra".into(),
         sha256: Some(canon::digest_bytes(b"sleeve")),
         license_evidence: "Hợp đồng số 1".into(),
+        rights_holder: None,
+        license: None,
         attribution: "Họa sĩ".into(),
         acquired: Some("2026-12-01".into()),
         rights: Rights {
@@ -434,6 +436,7 @@ fn sample_drawing() -> Drawing {
             order: 0,
             parent: None,
             pixels: Some(canon::digest_bytes(b"png")),
+            depth_bias_m: None,
         }],
         strokes: vec![Stroke {
             id: "outer".into(),
@@ -457,6 +460,7 @@ fn sample_drawing() -> Drawing {
             open_ends: vec!["cuff".into()],
             corners: vec![0],
             anchors: vec!["wrist".into()],
+            class: None,
         }],
         landmarks: vec![Landmark {
             id: "wrist".into(),
@@ -481,7 +485,9 @@ fn sample_drawing() -> Drawing {
             poses: vec![PoseDomain {
                 joint: "elbow.R".into(),
                 angle_deg: [0.0, 95.0],
+                bend_sign: None,
             }],
+            grips: vec![],
         },
         mirror_policy: MirrorPolicy::Forbid,
         correctives: vec![DrawingCorrective {
@@ -505,6 +511,9 @@ fn sample_drawing() -> Drawing {
             approver: "đạo diễn".into(),
         }],
         approval: Approval::Draft,
+        frames: vec![],
+        joins: vec![],
+        corrective_of: None,
     }
 }
 
@@ -553,6 +562,7 @@ fn sample_bundle(w: &LabWorld) -> (Bundle, V5Snapshot) {
         manifest: m,
         takes: vec![w.take.clone()],
         library: w.library(),
+        drafts: vec![],
     };
     (bundle, v5)
 }

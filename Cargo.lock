@@ -3568,6 +3568,7 @@ dependencies = [
 name = "studio-hybrid"
 version = "0.5.0"
 dependencies = [
+ "png",
  "schemars 1.2.3",
  "serde",
  "serde_json",

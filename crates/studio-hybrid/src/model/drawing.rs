@@ -7,7 +7,8 @@ use crate::clock::TickRange;
 use crate::ids::{Digest, DocRef};
 
 choice!(
-    /// Vai trò của một lớp tranh.
+    /// Vai trò của một lớp tranh. `mask`: ảnh PNG nhân alpha mọi lớp `fill` cùng `surface` trong
+    /// cùng tranh. `line`: nét raster, được biến dạng như lớp tô; phép kiểm nét vector bỏ qua nó.
     "snake_case" pub enum LayerKind { Fill, Line, Mask }
 );
 
@@ -27,6 +28,11 @@ model!(
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         pub pixels: Option<Digest>,
+        /// Độ lệch độ sâu khi xếp lớp (mét, dương là xa máy hơn). Chỉ dùng để xếp lớp; phép kiểm
+        /// lớp–độ sâu dùng độ sâu hình học, KHÔNG cộng độ lệch này.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub depth_bias_m: Option<f64>,
     }
 );
 
@@ -67,12 +73,18 @@ model!(
         /// ID mốc mà hai đầu nét bám vào.
         #[serde(default)]
         pub anchors: Vec<String>,
+        /// Nhóm nét trong (`fold`, `cuff`, `face`…). Nét `inner` chỉ được vẽ khi `class` nằm trong
+        /// `Style.innerAllowed`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub class: Option<String>,
     }
 );
 
 model!(
     /// Mốc 2D của tranh, ứng với một khớp hoặc socket của rig của chủ sở hữu. Với chủ là nhân vật,
-    /// `bone` và `socket` phải có trong `Character`; với chủ là đạo cụ chỉ dùng `socket`.
+    /// `bone` và `socket` phải có trong `Character`; với chủ là đạo cụ chỉ dùng `socket`, gồm cả
+    /// hai mốc giả `@center` (tâm hộp va chạm) và `@corner<i>` (`i` = 0..7).
     pub struct Landmark {
         pub id: String,
         pub position: [f64; 2],
@@ -130,6 +142,20 @@ model!(
     pub struct PoseDomain {
         pub joint: String,
         pub angle_deg: [f64; 2],
+        /// Chiều gập trên canvas của khớp: `+1` nếu `cross(đoạn trên, đoạn dưới) > 0` (Y xuống),
+        /// `−1` nếu ngược lại. Bỏ trống: suy từ mốc canvas khi `|sin| ≥ sin 10°`, nếu không thì
+        /// không ràng buộc.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub bend_sign: Option<i8>,
+    }
+);
+
+model!(
+    /// Điều kiện tay: socket (của chính chủ tranh) đang hoặc không là nguồn của một tiếp xúc khóa.
+    pub struct GripCondition {
+        pub socket: String,
+        pub gripping: bool,
     }
 );
 
@@ -144,6 +170,83 @@ model!(
         pub pitch_deg: [f64; 2],
         #[serde(default)]
         pub poses: Vec<PoseDomain>,
+        /// Điều kiện nắm của tay; mọi điều kiện phải thỏa thì tranh mới được chọn.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<GripCondition>>", optional)]
+        pub grips: Vec<GripCondition>,
+    }
+);
+
+model!(
+    /// Khung xương 2D của tranh: ánh xạ mốc `origin` → mốc `axis` của canvas sang ảnh chiếu của
+    /// chúng. `bone` là khóa trọng số của lưới (`BoneWeight.bone`).
+    pub struct DrawingFrame {
+        pub bone: String,
+        pub origin: String,
+        pub axis: String,
+    }
+);
+
+choice!(
+    /// Đầu nào của nét.
+    "snake_case" pub enum EndKind { Start, End }
+);
+
+choice!(
+    /// Loại mối nối giữa hai đầu nét.
+    "snake_case" pub enum JoinKind {
+        /// Liền C0 + G1 + bề rộng (hở ≤ `gapW·w`, lệch tiếp tuyến ≤ `tangentDeg`, nhảy bề rộng
+        /// ≤ `widthJump`).
+        Smooth,
+        /// Góc nhọn đã đánh dấu: chỉ C0 + bề rộng.
+        Corner,
+    }
+);
+
+model!(
+    /// Một đầu nét tham gia mối nối.
+    pub struct StrokeEnd {
+        /// Vùng của tranh chứa nét; bỏ trống là chính tranh khai báo mối nối.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub region: Option<String>,
+        pub stroke: String,
+        pub end: EndKind,
+    }
+);
+
+model!(
+    /// Mối phải liền giữa hai đầu nét (ID nét ổn định qua các góc và hình bù).
+    pub struct StrokeJoin {
+        pub id: String,
+        pub a: StrokeEnd,
+        pub b: StrokeEnd,
+        pub kind: JoinKind,
+        /// Tên đầu hở có chủ đích (phải có trong `Stroke.openEnds` của nét `a` và trong
+        /// `Style.openAllowed`): hở được chấp nhận và chỉ ghi chú `INK_OPEN_ALLOWED`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub open: Option<String>,
+    }
+);
+
+choice!(
+    /// Lý do một tranh thay tranh gốc trong miền tư thế của nó.
+    "snake_case" pub enum ReplaceReason {
+        /// Gập sâu đổi cấu trúc che (SPEC 450).
+        DeepFlex,
+        /// Đổi cấu trúc hình.
+        Topology,
+        /// Đổi quan hệ che khuất.
+        Occlusion,
+    }
+);
+
+model!(
+    /// Tranh này là hình bù có phiên bản của tranh `base`.
+    pub struct CorrectiveOf {
+        pub base: DocRef,
+        pub reason: ReplaceReason,
     }
 );
 
@@ -158,6 +261,11 @@ model!(
 
 model!(
     /// Hình bù của tranh trong một miền góc khớp.
+    ///
+    /// `angleDeg = [a0, a1]` cho trọng số `k(θ) = clamp((θ − a0)/(a1 − a0), 0, 1)`: dốc tuyến tính,
+    /// đầy ở `a1` và giữ 1 tới hết miền tư thế của tranh. `offsets` cộng vào tọa độ nghỉ TRƯỚC khi
+    /// biến dạng (hệ của vùng); `widthScale` nội suy `1 + k(θ)(widthScale − 1)`. Nếu có
+    /// `replacement`, tranh thay phải mang `correctiveOf.base` trỏ về tranh này.
     pub struct DrawingCorrective {
         pub id: String,
         pub joint: String,
@@ -225,6 +333,18 @@ model!(
         #[serde(default)]
         pub exceptions: Vec<CheckException>,
         pub approval: Approval,
+        /// Khung xương 2D; khi khác rỗng, mọi `BoneWeight.bone` của lưới phải là một `frames[].bone`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<DrawingFrame>>", optional)]
+        pub frames: Vec<DrawingFrame>,
+        /// Mối nét phải liền.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<StrokeJoin>>", optional)]
+        pub joins: Vec<StrokeJoin>,
+        /// Tranh này là hình bù có phiên bản (thay tranh `base` trong miền tư thế của nó).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub corrective_of: Option<CorrectiveOf>,
     }
 );
 
@@ -232,6 +352,30 @@ impl Drawing {
     pub fn doc_ref(&self) -> DocRef {
         DocRef::new(self.id.clone(), self.version)
     }
+
+    pub fn landmark(&self, id: &str) -> Option<&Landmark> {
+        self.landmarks.iter().find(|l| l.id == id)
+    }
+
+    pub fn layer(&self, id: &str) -> Option<&DrawingLayer> {
+        self.layers.iter().find(|l| l.id == id)
+    }
+
+    pub fn stroke(&self, id: &str) -> Option<&Stroke> {
+        self.strokes.iter().find(|s| s.id == id)
+    }
+}
+
+/// Mốc giả của tranh đạo cụ: tâm hộp va chạm.
+pub const PROP_CENTER_LANDMARK: &str = "@center";
+
+/// Mốc giả của tranh đạo cụ `@corner<i>` (`i` = 0..7, cùng quy ước bit của `PropView.corners`)
+/// hoặc `@center`. Trả `true` nếu `socket` là một mốc giả hợp lệ.
+pub fn is_prop_pseudo_socket(socket: &str) -> bool {
+    socket == PROP_CENTER_LANDMARK
+        || socket
+            .strip_prefix("@corner")
+            .is_some_and(|i| i.len() == 1 && matches!(i.as_bytes()[0], b'0'..=b'7'))
 }
 
 /// Diện tích có dấu nhân đôi của tam giác `(a, b, c)` trong hệ pixel.

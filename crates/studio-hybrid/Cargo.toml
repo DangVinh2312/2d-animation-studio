@@ -5,6 +5,8 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+# Giải mã/mã hóa PNG của bộ tranh (E02); đã có trong Cargo.lock qua tiny-skia/image.
+png = "0.18.1"
 schemars = { version = "1.2.3", optional = true }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"

@@ -27,6 +27,11 @@ model!(
         pub scenes: Vec<HybridScene>,
         #[serde(default)]
         pub library: LibraryPins,
+        /// Bản nháp từ ảnh phẳng (`DrawingDraft`), chờ họa sĩ. Không thuộc thư viện: bộ chọn tranh
+        /// không bao giờ thấy chúng.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<Pin>>", optional)]
+        pub drafts: Vec<Pin>,
     }
 );
 
@@ -37,6 +42,7 @@ impl HybridManifest {
             link,
             scenes: Vec::new(),
             library: LibraryPins::default(),
+            drafts: Vec::new(),
         }
     }
 

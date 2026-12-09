@@ -571,6 +571,8 @@ impl StyleContract {
             exposure_frames: self.exposure_frames.clone(),
             tolerances: Default::default(),
             approval: self.approval,
+            ink_color: None,
+            inner_allowed: Vec::new(),
         })
     }
 }
@@ -628,6 +630,8 @@ impl AssetContract {
             },
             approval: self.approval,
             tags: self.tags.clone(),
+            rights_holder: None,
+            license: None,
         })
     }
 }
@@ -769,6 +773,51 @@ impl DrawingRequestContract {
             layers: self.layers.clone(),
             unknowns: self.unknowns.clone(),
             acceptance: self.acceptance.clone(),
+            frames: Vec::new(),
+            evidence: Vec::new(),
+        })
+    }
+
+    /// Phiếu runtime → hợp đồng snake_case. Khoảng phải nằm trên biên khung (`BAD_RANGE`);
+    /// `anchors`, `layers`, `acceptance` không được rỗng (`BAD_VALUE`). Miền góc, khung đại diện
+    /// và bằng chứng không có chỗ trong hợp đồng: chúng đi trong `request.runtime.json`.
+    pub fn from_request(
+        r: &DrawingRequest,
+        fps: Fps,
+    ) -> Result<DrawingRequestContract, Vec<Issue>> {
+        let mut cv = Conv::new(&r.id);
+        cv.non_empty("anchors", &r.anchors);
+        cv.non_empty("layers", &r.layers);
+        cv.non_empty("acceptance", &r.acceptance);
+        let span = match r.range.to_frames(fps) {
+            Ok((a, b)) if a >= 0 && a < b => [a, b],
+            Ok((a, b)) => {
+                cv.push(
+                    Issue::block(codes::BAD_RANGE, "Khoảng khung cần 0 ≤ đầu < cuối")
+                        .id("span")
+                        .evidence(format!("[{a}, {b})")),
+                );
+                [a, b]
+            }
+            Err(e) => {
+                cv.push(
+                    Issue::block(codes::BAD_RANGE, format!("Khoảng không nằm trên biên khung: {e}"))
+                        .id("span")
+                        .evidence(r.range.to_string()),
+                );
+                [0, 0]
+            }
+        };
+        cv.finish(DrawingRequestContract {
+            id: r.id.clone(),
+            character: r.character.to_string(),
+            span,
+            view: r.view.clone(),
+            anchors: r.anchors.clone(),
+            preserve: r.preserve.clone(),
+            layers: r.layers.clone(),
+            unknowns: r.unknowns.clone(),
+            acceptance: r.acceptance.clone(),
         })
     }
 }

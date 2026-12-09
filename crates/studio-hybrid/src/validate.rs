@@ -26,7 +26,9 @@ use crate::library::{Bundle, Library};
 use crate::math::{Quat, Transform, Vec3, UNIT_EPS};
 use crate::model::view::{pitch_overlap, yaw_domain_is_normal, yaw_domain_within, yaw_overlap};
 use crate::model::{
-    signed_area2, Approval, Asset, BodySide, Character, Drawing, Entity, HybridCamera,
+    is_hex_color, is_prop_pseudo_socket, signed_area2, Approval, Asset, BodySide, Character,
+    DraftStatus, Drawing, DrawingDraft, DrawingLayer, EndKind, Entity, HybridCamera, JoinKind,
+    LayerKind, StrokeEnd, StrokeRole,
     HybridManifest, HybridScene, HybridShot, JointLimit, LimbChain, LockTarget, MirrorPolicy,
     Patch, PatchBase, PatchOp, Projection, Prop, PropDriver, RightPurpose, RightState,
     StagePoint, StateRelation, StoryBeat, Style, SurfaceRef, Take, TargetSpace, V5Snapshot,
@@ -89,6 +91,34 @@ pub mod checks {
     /// Liên tục qua cú cắt giữa các shot trên cùng take: người giữ vật, trạng thái vật, hướng thân
     /// trên màn hình. Chỉ có khi các khung đã chiếu chứa ít nhất một cú cắt.
     pub const CUT_CONTINUITY: &str = "CUT_CONTINUITY";
+    /// Nhập bộ tranh (`import-drawing`): đường dẫn, PNG, SVG, hệ góc, lỗ alpha của ảnh nguồn,
+    /// bản nháp từ ảnh phẳng.
+    pub const ART_IMPORT: &str = "ART_IMPORT";
+    /// Đối tượng điểm ảnh của tranh và bản nháp trong kho (`HybridStore::check`): có mặt, đúng
+    /// SHA-256, là PNG RGBA 8 bit đúng canvas.
+    pub const ART_OBJECTS: &str = "ART_OBJECTS";
+    /// Góc nhìn thực tế nằm trong miền tranh: bộ chọn tranh (`art::select`) tìm được tranh cho
+    /// mọi vùng ở mọi khung, hoặc ra `NEED_DRAWING`.
+    pub const VIEW_DOMAIN_COVERAGE: &str = "VIEW_DOMAIN_COVERAGE";
+    /// Kế hoạch thứ tự lớp của bộ chọn (`art::order`): độ sâu chiếu, luật của shot, vùng ngón.
+    /// Khác `LAYER_ORDER` (đo trên hình cuối của renderer, bước sau).
+    pub const LAYER_PLAN: &str = "LAYER_PLAN";
+    /// Liền nét tại mối trên hình cuối (`hybrid render`): hở, lệch tiếp tuyến, nhảy bề rộng.
+    pub const INK_CONTINUITY: &str = "INK_CONTINUITY";
+    /// Điểm nắm trên hình cuối so với đích chiếu (`hybrid render`).
+    pub const IMAGE_ANCHOR: &str = "IMAGE_ANCHOR";
+    /// Điểm nắm khi lớp tay và lớp vật giữ hình khác nhịp (`hybrid render`).
+    pub const EXPOSURE_ANCHOR: &str = "EXPOSURE_ANCHOR";
+    /// Lật/gập lưới, độ giãn khung xương 2D (`hybrid render`).
+    pub const DEFORMATION: &str = "DEFORMATION";
+    /// Khớp lộ, viền vòng, lỗ alpha trong dải khớp (`hybrid render`).
+    pub const JOINT_EXPOSURE: &str = "JOINT_EXPOSURE";
+    /// Rung nét giữa các khung sau bù chuyển động (`hybrid render`).
+    pub const INK_STABILITY: &str = "INK_STABILITY";
+    /// Thứ tự lớp trên hình cuối: độ sâu, vùng ngón (`hybrid render`).
+    pub const LAYER_ORDER: &str = "LAYER_ORDER";
+    /// Trình bày: viền sáng mép alpha, nét ở cỡ 25% (`hybrid render`).
+    pub const PRESENTATION: &str = "PRESENTATION";
     pub const OTHER: &str = "OTHER";
 
     /// Các phép kiểm tĩnh mà [`super::validate_bundle`] chạy, theo thứ tự báo cáo.
@@ -147,8 +177,40 @@ pub mod checks {
             "EXPOSURE_ANCHOR",
             "Chưa có renderer hybrid: điểm nắm khi lớp tay và lớp vật giữ hình khác nhịp chưa được đo",
         ),
+        (
+            "DEFORMATION",
+            "Chưa chạy hybrid render: lật/gập lưới, độ giãn và chiều gập chưa được đo",
+        ),
+        (
+            "JOINT_EXPOSURE",
+            "Chưa chạy hybrid render: khớp lộ, viền vòng và lỗ alpha trên hình cuối chưa được đo",
+        ),
+        ("INK_STABILITY", "Chưa chạy hybrid render: rung nét giữa các khung chưa được đo"),
+        (
+            "LAYER_ORDER",
+            "Chưa chạy hybrid render: thứ tự lớp so với độ sâu và vùng ngón chưa được đo",
+        ),
+        (
+            "PRESENTATION",
+            "Chưa chạy hybrid render: viền sáng ở mép alpha và nét ở cỡ 25% chưa được đo",
+        ),
     ];
 }
+
+/// Phép kiểm mà một lỗi được ghi vào: tên phép tĩnh đã gán sẵn trong `issue.check` (ví dụ phép
+/// đo liền nét trên hình nghỉ được ghi dưới `DRAWING_DATA` dù mã thuộc `INK_CONTINUITY`), nếu
+/// không thì theo [`check_of`].
+pub fn check_for(issue: &Issue) -> &'static str {
+    checks::STATIC
+        .iter()
+        .find(|n| **n == issue.check)
+        .copied()
+        .unwrap_or_else(|| check_of(&issue.code))
+}
+
+/// Dải trễ (độ) giữa hai miền tư thế liền kề của cùng vùng, cùng góc: hai miền phải chồng nhau
+/// ít nhất `2·POSE_HYSTERESIS_DEG` để bộ chọn không đổi tranh qua lại quanh biên.
+pub const POSE_HYSTERESIS_DEG: f64 = 3.0;
 
 /// Phép kiểm chịu trách nhiệm cho một mã lỗi.
 pub fn check_of(code: &str) -> &'static str {
@@ -205,6 +267,30 @@ pub fn check_of(code: &str) -> &'static str {
         PROJECTION_FAILED | LANDMARK_PIXEL_ERROR | LANDMARK_OFF_FRAME => checks::PROJECTION,
         AXIS_SIDE_MISMATCH | AXIS_CROSSED => checks::AXIS_SIDE,
         CUT_HOLDER_CHANGE | CUT_STATE_JUMP | CUT_SCREEN_FLIP => checks::CUT_CONTINUITY,
+        ART_FILE_MISSING | ART_PATH_UNSAFE | PNG_DECODE | PNG_NO_ALPHA | PNG_SIZE_MISMATCH
+        | PNG_TOO_LARGE | PNG_COLOR_IGNORED | SVG_SYNTAX | SVG_UNSUPPORTED
+        | SVG_WIDTHS_MISMATCH | SVG_STROKE_UNBOUND | VIEW_SPACE_MISMATCH | ART_ALPHA_HOLE
+        | ART_APPROVAL_RESET | ART_FILE_TOO_LARGE => {
+            checks::ART_IMPORT
+        }
+        STROKE_OUTSIDE_MESH | LANDMARK_OUTSIDE_CANVAS | OPEN_END_UNDECLARED | POSE_BAND_NARROW
+        | POSE_GAP | POSE_JOINT_UNSUPPORTED | DRAWING_DRAFT | GRIP_LAYER_MISMATCH
+        | LANDMARK_SCALE | STYLE_TOLERANCE_LOOSENED => checks::DRAWING_DATA,
+        INK_GAP | INK_TANGENT | INK_WIDTH_JUMP | INNER_STROKE_SKIPPED => checks::INK_CONTINUITY,
+        // Bộ chọn tranh ghi mọi lỗi chọn (kể cả quyền theo mục đích dựng và phía gập) dưới một
+        // phép kiểm để huy hiệu `NEED_DRAWING` của lần dựng nằm ở một chỗ.
+        NEED_DRAWING | MIRROR_USED | SELECTION_FLICKER | VIEW_SWITCH_IN_SHOT | RIGHTS_EXCLUDED
+        | BEND_SIDE_MISMATCH | CORRECTIVE_NOT_APPROVED | POSE_FLIP_SUSPECT => {
+            checks::VIEW_DOMAIN_COVERAGE
+        }
+        FINGER_ORDER | LAYER_RULE_OVERRIDES_DEPTH => checks::LAYER_PLAN,
+        MESH_FLIP | MESH_COLLAPSE | DEFORM_STRETCH => checks::DEFORMATION,
+        JOINT_SEAM | JOINT_RING | ALPHA_HOLE => checks::JOINT_EXPOSURE,
+        INK_OPEN_ALLOWED | INK_OPEN_TOO_WIDE => checks::INK_CONTINUITY,
+        INK_BOIL => checks::INK_STABILITY,
+        LAYER_ORDER_DEPTH_CONFLICT => checks::LAYER_ORDER,
+        IMAGE_ANCHOR_ERROR => checks::IMAGE_ANCHOR,
+        ALPHA_FRINGE | INK_TOO_THIN | RENDER_FAILED => checks::PRESENTATION,
         _ => checks::OTHER,
     }
 }
@@ -2057,8 +2143,16 @@ pub fn validate_drawing(d: &Drawing, lib: Option<&Library>) -> Vec<Issue> {
     };
     let socket_ok = |x: &str| match (owner_char, owner_prop) {
         (Some(c), _) => (c.bones.is_empty() && c.sockets.is_empty()) || c.socket(x).is_some(),
-        (None, Some(p)) => p.socket(x).is_some(),
+        (None, Some(p)) => p.socket(x).is_some() || is_prop_pseudo_socket(x),
         _ => true,
+    };
+    // Khi tranh có khung xương 2D, trọng số lưới dùng khóa là `frames[].bone`.
+    let weight_ok = |b: &str| {
+        if d.frames.is_empty() {
+            bone_ok(b)
+        } else {
+            d.frames.iter().any(|f| f.bone == b)
+        }
     };
     for l in &d.landmarks {
         if let Some(b) = l.bone.as_ref().filter(|b| !bone_ok(b)) {
@@ -2112,7 +2206,7 @@ pub fn validate_drawing(d: &Drawing, lib: Option<&Library>) -> Vec<Issue> {
         let n = mesh.vertices.len();
         for (i, v) in mesh.vertices.iter().enumerate() {
             let sum: f64 = v.weights.iter().map(|w| w.weight).sum();
-            for w in v.weights.iter().filter(|w| !bone_ok(&w.bone)) {
+            for w in v.weights.iter().filter(|w| !weight_ok(&w.bone)) {
                 out.bad_ref(&format!("mesh.vertices[{i}]"), "Trọng số lưới", &w.bone);
             }
             if v.weights.is_empty()
@@ -2195,6 +2289,7 @@ pub fn validate_drawing(d: &Drawing, lib: Option<&Library>) -> Vec<Issue> {
             }
         }
     }
+    validate_drawing_art(d, lib, owner_char, &mut out, &bone_ok, &socket_ok);
     for e in &d.exceptions {
         if let Some(r) = &e.range {
             out.range(&e.id, r, None, None);
@@ -2211,6 +2306,616 @@ pub fn validate_drawing(d: &Drawing, lib: Option<&Library>) -> Vec<Issue> {
                 .id(&e.id),
             );
         }
+    }
+    out.issues
+}
+
+/// Phần kiểm tranh của M2 (bước I): mốc trong canvas, khung xương 2D, mối nét, đầu hở, miền tư
+/// thế, điều kiện nắm, hình bù có phiên bản, nét trong bị bỏ, và gắn nét/mốc vào lưới nghỉ.
+fn validate_drawing_art(
+    d: &Drawing,
+    lib: Option<&Library>,
+    owner_char: Option<&Character>,
+    out: &mut Out,
+    bone_ok: &dyn Fn(&str) -> bool,
+    socket_ok: &dyn Fn(&str) -> bool,
+) {
+    use crate::art::curve;
+    let (w, h) = (d.canvas.width as f64, d.canvas.height as f64);
+    for l in &d.landmarks {
+        let [x, y] = l.position;
+        if !(x >= 0.0 && x <= w && y >= 0.0 && y <= h) {
+            out.push(
+                Issue::block(codes::LANDMARK_OUTSIDE_CANVAS, "Mốc nằm ngoài canvas của tranh")
+                    .id(&l.id)
+                    .evidence(format!("position=[{x}, {y}] canvas={w}x{h}")),
+            );
+        }
+        if l.socket.as_deref().is_some_and(is_prop_pseudo_socket) && owner_char.is_some() {
+            out.push(
+                Issue::block(
+                    codes::BAD_REFERENCE,
+                    "Mốc giả @center/@corner chỉ dùng cho tranh của đạo cụ",
+                )
+                .id(&l.id),
+            );
+        }
+    }
+    // Khung xương 2D: mốc gốc và mốc trục phải là mốc có khớp hoặc socket.
+    let rigged = |id: &str| {
+        d.landmark(id)
+            .is_some_and(|l| l.bone.is_some() || l.socket.is_some())
+    };
+    for (i, f) in d.frames.iter().enumerate() {
+        let id = format!("frames[{i}]");
+        if f.bone.trim().is_empty() {
+            out.push(Issue::block(codes::EMPTY_ID, "Khung xương 2D có khóa rỗng").id(&id));
+        }
+        for m in [&f.origin, &f.axis] {
+            if !rigged(m) {
+                out.bad_ref(&id, "Khung xương 2D (mốc có khớp hoặc socket)", m);
+            }
+        }
+        if f.origin == f.axis {
+            out.push(
+                Issue::block(codes::BAD_VALUE, "Khung xương 2D cần hai mốc khác nhau").id(&id),
+            );
+        }
+    }
+    let style = lib.and_then(|l| l.style(&d.style));
+    let tol = style.map(|s| s.tolerances.clone()).unwrap_or_default();
+    // Đầu hở có chủ đích phải nằm trong danh sách của phong cách.
+    for s in &d.strokes {
+        for name in &s.open_ends {
+            if style.is_some_and(|st| !st.open_allowed.contains(name)) {
+                out.push(
+                    Issue::review(
+                        codes::OPEN_END_UNDECLARED,
+                        "Đầu hở của nét không có trong openAllowed của phong cách",
+                    )
+                    .ids([s.id.clone(), name.clone()]),
+                );
+            }
+        }
+        if s.role == StrokeRole::Inner {
+            let class = s.class.as_deref().unwrap_or("");
+            if let Some(st) = style.filter(|st| !st.inner_allowed.iter().any(|c| c == class)) {
+                let mut issue = Issue::note(
+                    codes::INNER_STROKE_SKIPPED,
+                    "Nét trong không thuộc innerAllowed của phong cách nên sẽ không được vẽ",
+                )
+                .ids([s.id.clone(), st.doc_ref().to_string()])
+                .evidence(format!("class={class}"));
+                issue.check = checks::DRAWING_DATA.to_string();
+                out.push(issue);
+            }
+        }
+    }
+    // Mối nét trong cùng tranh: tham chiếu, đầu hở khai báo, và đo trên hình nghỉ (đơn vị canvas).
+    out.ids("Mối nét", d.joins.iter().map(|j| j.id.as_str()));
+    for j in &d.joins {
+        let local = |e: &StrokeEnd| e.region.as_ref().is_none_or(|r| *r == d.region);
+        let mut tips = Vec::new();
+        for e in [&j.a, &j.b] {
+            if !local(e) {
+                continue;
+            }
+            match d.stroke(&e.stroke) {
+                None => out.bad_ref(&j.id, "Mối nét", &e.stroke),
+                Some(s) => match curve::stroke_tip(s, e.end == EndKind::End) {
+                    Some(t) => tips.push(t),
+                    None => out.push(
+                        Issue::block(codes::BAD_VALUE, "Mối nét cần đầu của một nét hở")
+                            .ids([j.id.clone(), e.stroke.clone()]),
+                    ),
+                },
+            }
+        }
+        if let Some(name) = &j.open {
+            let on_stroke = d
+                .stroke(&j.a.stroke)
+                .is_some_and(|s| s.open_ends.contains(name));
+            let in_style = style.is_none_or(|st| st.open_allowed.contains(name));
+            if !(on_stroke && in_style) {
+                out.push(
+                    Issue::review(
+                        codes::OPEN_END_UNDECLARED,
+                        "Mối nét hở có chủ đích nhưng tên đầu hở không có trong openEnds của nét a \
+                         hoặc openAllowed của phong cách",
+                    )
+                    .ids([j.id.clone(), name.clone()])
+                    .evidence(format!("strokeOpenEnds={on_stroke} styleOpenAllowed={in_style}")),
+                );
+            }
+            continue;
+        }
+        let [a, b] = match tips[..] {
+            [a, b] => [a, b],
+            _ => continue,
+        };
+        let wref = 0.5 * (a.width + b.width);
+        let gap = curve::dist(a.position, b.position);
+        let mut push = |code: &str, msg: &str, ev: String| {
+            let mut issue = Issue::review(code, msg).id(&j.id).evidence(ev);
+            issue.check = checks::DRAWING_DATA.to_string();
+            out.push(issue);
+        };
+        if gap > tol.gap_w * wref {
+            push(
+                codes::INK_GAP,
+                "Mối nét phải liền bị hở trên hình nghỉ",
+                format!(
+                    "gap={gap:.3} w={wref:.3} ratio={:.3} threshold={} unit=px(canvas)",
+                    gap / wref,
+                    tol.gap_w
+                ),
+            );
+        }
+        // Liền G1: tiếp tuyến ra ngoài của hai đầu phải ngược chiều nhau.
+        let dev = curve::angle_deg(a.outward, curve::scale(b.outward, -1.0));
+        if j.kind == JoinKind::Smooth && dev > tol.tangent_deg {
+            push(
+                codes::INK_TANGENT,
+                "Mối nét trơn bị gãy tiếp tuyến trên hình nghỉ",
+                format!("deg={dev:.2} threshold={}", tol.tangent_deg),
+            );
+        }
+        let jump = (a.width - b.width).abs() / a.width.max(b.width);
+        if jump > tol.width_jump {
+            push(
+                codes::INK_WIDTH_JUMP,
+                "Bề rộng nét nhảy tại mối nét trên hình nghỉ",
+                format!("jump={jump:.3} threshold={}", tol.width_jump),
+            );
+        }
+    }
+    free_end_issues(d, out);
+    cross_region_join_refs(d, lib, out);
+    grip_layer_issues(d, lib, out);
+    if let Some(c) = owner_char {
+        landmark_scale_issues(d, c, out);
+    }
+    // Miền tư thế và điều kiện nắm.
+    for p in &d.domain.poses {
+        if p.bend_sign.is_some_and(|s| s != 1 && s != -1) {
+            out.push(
+                Issue::block(codes::BAD_VALUE, "bendSign chỉ nhận −1 hoặc 1")
+                    .id(&p.joint)
+                    .evidence(format!("{:?}", p.bend_sign)),
+            );
+        }
+        if let Some(c) = owner_char.filter(|c| !c.limbs.is_empty()) {
+            // Khớp không có trong rig đã là BAD_REFERENCE; chỉ báo khớp có thật nhưng không đo được.
+            if bone_ok(&p.joint) && !c.limbs.iter().any(|l| l.joints[1] == p.joint) {
+                out.push(
+                    Issue::review(
+                        codes::POSE_JOINT_UNSUPPORTED,
+                        "Miền tư thế chỉ đo được ở khớp giữa của chi (v1 chỉ có góc gập)",
+                    )
+                    .id(&p.joint),
+                );
+            }
+        }
+    }
+    for g in &d.domain.grips {
+        if !socket_ok(&g.socket) || (owner_char.is_none() && lib.is_some()) {
+            out.bad_ref("domain.grips", "Điều kiện nắm", &g.socket);
+        }
+    }
+    let _ = bone_ok;
+    // Hình bù có phiên bản.
+    if let (Some(lib), Some(c)) = (lib, &d.corrective_of) {
+        match lib.drawing(&c.base) {
+            None => out.bad_ref("correctiveOf", "Tranh gốc của hình bù", &c.base),
+            Some(base) => {
+                if base.owner != d.owner || base.region != d.region || base.view != d.view {
+                    out.push(
+                        Issue::block(
+                            codes::BAD_REFERENCE,
+                            "Hình bù phải cùng chủ, cùng vùng và cùng góc với tranh gốc",
+                        )
+                        .ids(["correctiveOf".to_string(), c.base.to_string()]),
+                    );
+                }
+            }
+        }
+    }
+    if let Some(lib) = lib {
+        for c in &d.correctives {
+            let Some(r) = &c.replacement else { continue };
+            let back = lib
+                .drawing(r)
+                .and_then(|x| x.corrective_of.as_ref())
+                .is_some_and(|x| x.base == d.doc_ref());
+            if lib.drawing(r).is_some() && !back {
+                out.push(
+                    Issue::block(
+                        codes::BAD_REFERENCE,
+                        "Tranh thay thế phải mang correctiveOf.base trỏ về tranh này",
+                    )
+                    .ids([c.id.clone(), r.to_string()]),
+                );
+            }
+        }
+    }
+    // Nét và mốc phải nằm trong lưới nghỉ (chỉ kiểm được khi tranh có khung xương 2D và lưới).
+    if d.mesh.is_some() && !d.frames.is_empty() {
+        if let Err(errs) = crate::art::mesh::bind(d) {
+            // `bind` đã đặt ID tài liệu đầu `ids`.
+            out.issues.extend(errs);
+        }
+    }
+}
+
+/// Hai đầu nét hở cách nhau tối đa bao nhiêu lần bề rộng thì coi là "định nối" (cần mối khai báo)
+/// khi tiếp tuyến của chúng nối tiếp nhau (lệch ≤ [`FREE_END_TANGENT_DEG`]).
+pub const FREE_END_NEAR_W: f64 = 4.0;
+/// Hai đầu chạm nhau (≤ bao nhiêu lần bề rộng) thì cần mối bất kể hướng.
+pub const FREE_END_TOUCH_W: f64 = 1.0;
+/// Lệch tiếp tuyến tối đa để hai đầu gần nhau được coi là một đường bị đứt (độ). Ngã ba chữ T (mép
+/// cổ tay áo gặp đường viền) lệch ~90° nên không bị tính.
+pub const FREE_END_TANGENT_DEG: f64 = 45.0;
+/// Độ dài khung xương 2D trên canvas (đổi ra mét theo `referenceHeightPx`) được vượt độ dài thật
+/// của rig tối đa bao nhiêu (hình chiếu không bao giờ dài hơn vật).
+pub const LANDMARK_SCALE_TOL: f64 = 0.15;
+
+/// Đầu nét hở không nằm trong mối nào nhưng sát một đầu nét hở khác của cùng tranh — chạm nhau
+/// (≤ [`FREE_END_TOUCH_W`]·w), hoặc gần (≤ [`FREE_END_NEAR_W`]·w) với tiếp tuyến nối tiếp (lệch ≤
+/// [`FREE_END_TANGENT_DEG`]) — gần như chắc là quên khai mối (nét liền) hoặc quên khai đầu hở có
+/// chủ đích → `OPEN_END_UNDECLARED`. Đầu tự do ở xa mọi đầu khác (sợi tóc) và ngã ba chữ T không
+/// bị báo.
+fn free_end_issues(d: &Drawing, out: &mut Out) {
+    use crate::art::curve;
+    let local = |e: &StrokeEnd| e.region.as_ref().is_none_or(|r| *r == d.region);
+    let joined = |stroke: &str, end: EndKind| {
+        d.joins.iter().any(|j| {
+            [&j.a, &j.b]
+                .iter()
+                .any(|e| local(e) && e.stroke == stroke && e.end == end)
+        })
+    };
+    let mut ends: Vec<(String, EndKind, curve::StrokeTip)> = Vec::new();
+    for s in d.strokes.iter().filter(|s| !s.closed) {
+        for end in [EndKind::Start, EndKind::End] {
+            if let Some(t) = curve::stroke_tip(s, end == EndKind::End) {
+                ends.push((s.id.clone(), end, t));
+            }
+        }
+    }
+    let name = |e: EndKind| if e == EndKind::End { "end" } else { "start" };
+    for i in 0..ends.len() {
+        for k in (i + 1)..ends.len() {
+            let (a, b) = (&ends[i], &ends[k]);
+            if joined(&a.0, a.1) || joined(&b.0, b.1) {
+                continue;
+            }
+            let w = a.2.width.max(b.2.width).max(1e-9);
+            let gap = curve::dist(a.2.position, b.2.position);
+            let dev = curve::angle_deg(a.2.outward, curve::scale(b.2.outward, -1.0));
+            let near = gap <= FREE_END_TOUCH_W * w
+                || (gap <= FREE_END_NEAR_W * w && dev <= FREE_END_TANGENT_DEG);
+            if near {
+                let mut issue = Issue::review(
+                    codes::OPEN_END_UNDECLARED,
+                    "Hai đầu nét hở sát nhau mà không có mối khai báo (liền hay hở có chủ đích)",
+                )
+                .ids([
+                    format!("{}:{}", a.0, name(a.1)),
+                    format!("{}:{}", b.0, name(b.1)),
+                ])
+                .evidence(format!(
+                    "gap={gap:.3} w={w:.3} ratio={:.3} tangentDeg={dev:.1} near={FREE_END_NEAR_W}w \
+                     unit=px(canvas)",
+                    gap / w
+                ));
+                issue.check = checks::DRAWING_DATA.to_string();
+                out.push(issue);
+            }
+        }
+    }
+}
+
+/// Đầu mối nằm ở vùng khác (vai, cổ tay): phải có tranh cùng chủ, cùng góc, đúng vùng đó chứa nét
+/// được nêu. Thiếu → `BAD_REFERENCE` (trước đây bị bỏ qua lặng lẽ).
+fn cross_region_join_refs(d: &Drawing, lib: Option<&Library>, out: &mut Out) {
+    let Some(lib) = lib else { return };
+    for j in &d.joins {
+        for e in [&j.a, &j.b] {
+            let Some(r) = e.region.as_ref().filter(|r| **r != d.region) else {
+                continue;
+            };
+            let found = lib
+                .drawings_of(&d.owner)
+                .any(|o| o.region == *r && o.view == d.view && o.stroke(&e.stroke).is_some());
+            if !found {
+                out.push(
+                    Issue::block(
+                        codes::BAD_REFERENCE,
+                        "Mối nét chéo vùng trỏ tới nét không có trong tranh nào cùng chủ, cùng góc của \
+                         vùng đó",
+                    )
+                    .ids([j.id.clone(), r.clone(), e.stroke.clone()]),
+                );
+            }
+        }
+    }
+}
+
+/// Điểm của một lớp trên canvas: điểm điều khiển của nét thuộc lớp và đa giác mặt nạ của lớp.
+fn layer_points(d: &Drawing, layer: &str) -> Vec<[f64; 2]> {
+    d.strokes
+        .iter()
+        .filter(|s| s.layer == layer)
+        .flat_map(|s| s.points.iter().map(|p| p.position))
+        .chain(
+            d.masks
+                .iter()
+                .filter(|m| m.layer == layer)
+                .flat_map(|m| m.polygon.iter().copied()),
+        )
+        .collect()
+}
+
+/// Tranh tay đang nắm: lớp có bề mặt thuộc vùng ngón của vật (ví dụ `fingers.front`) phải vươn
+/// xa hơn mọi lớp còn lại dọc trục cổ tay → điểm nắm (ngón ở đầu xa của bàn tay) và phải chạm
+/// tới điểm nắm. Đổi nhãn bề mặt lòng tay ↔ ngón làm lớp "ngón" thành lòng tay: ngón thật bị
+/// xếp sau vật mà thứ tự lớp vẫn "đúng" theo tên (`GRIP_LAYER_MISMATCH`, chặn).
+fn grip_layer_issues(d: &Drawing, lib: Option<&Library>, out: &mut Out) {
+    use crate::art::curve;
+    let Some(lib) = lib else { return };
+    let zone_surfaces: Vec<&str> = lib
+        .props
+        .iter()
+        .flat_map(|p| p.finger_zones.iter().flat_map(|z| z.layers.iter().map(String::as_str)))
+        .collect();
+    if zone_surfaces.is_empty() {
+        return;
+    }
+    for g in d.domain.grips.iter().filter(|g| g.gripping) {
+        let Some(grip) = d.landmarks.iter().find(|l| l.socket.as_deref() == Some(g.socket.as_str()))
+        else {
+            continue;
+        };
+        let Some(f) = d.frames.iter().find(|f| f.axis == grip.id) else {
+            continue;
+        };
+        let Some(o) = d.landmark(&f.origin) else {
+            continue;
+        };
+        let axis = curve::sub(grip.position, o.position);
+        let len = curve::len(axis);
+        if len < 1e-9 {
+            continue;
+        }
+        let u = curve::scale(axis, 1.0 / len);
+        let reach = |layer: &str| {
+            layer_points(d, layer)
+                .iter()
+                .map(|p| curve::dot(curve::sub(*p, o.position), u) / len)
+                .fold(f64::NEG_INFINITY, f64::max)
+        };
+        let (front, rest): (Vec<&DrawingLayer>, Vec<&DrawingLayer>) = d
+            .layers
+            .iter()
+            .filter(|l| l.kind != LayerKind::Mask)
+            .partition(|l| zone_surfaces.contains(&l.surface.as_str()));
+        if front.is_empty() {
+            continue;
+        }
+        let front_reach = front.iter().map(|l| reach(&l.id)).fold(f64::NEG_INFINITY, f64::max);
+        let rest_reach = rest.iter().map(|l| reach(&l.id)).fold(f64::NEG_INFINITY, f64::max);
+        let names: Vec<&str> = front.iter().map(|l| l.id.as_str()).collect();
+        if !(front_reach >= 1.0) || (rest_reach.is_finite() && !(front_reach > rest_reach)) {
+            out.push(
+                Issue::block(
+                    codes::GRIP_LAYER_MISMATCH,
+                    "Lớp vùng ngón của tranh nắm không phủ điểm nắm hoặc không vươn xa hơn lòng tay; \
+                     nhãn bề mặt có thể bị đổi",
+                )
+                .ids([g.socket.clone(), names.join("+")])
+                .evidence(format!(
+                    "reach(front)={front_reach:.3} reach(other)={rest_reach:.3} đơn vị=|cổ tay→điểm \
+                     nắm|"
+                )),
+            );
+        }
+    }
+}
+
+/// Độ dài canvas (đổi ra mét theo `referenceHeightPx`) của khung xương 2D có hai mốc gắn cứng vào
+/// cùng một xương không được vượt khoảng cách thật trên rig quá [`LANDMARK_SCALE_TOL`]: hình chiếu
+/// không bao giờ dài hơn vật, nên khung dài hơn là mốc đặt sai (ví dụ mốc nắm dời ra khỏi nắm
+/// tay). Chiều ngắn không bị kiểm (co ngắn phối cảnh là hợp lệ, SPEC 463).
+fn landmark_scale_issues(d: &Drawing, c: &Character, out: &mut Out) {
+    use crate::art::curve;
+    use crate::solve::fk::{solve_fk, Pose};
+    let Ok(fk) = solve_fk(c, &crate::math::Transform::IDENTITY, &Pose::new()) else {
+        return;
+    };
+    let positions = fk.positions();
+    let parent = |b: &str| c.bones.iter().find(|x| x.id == b).and_then(|x| x.parent.clone());
+    // (điểm 3D, các xương mà điểm gắn cứng vào).
+    let point = |id: &str| -> Option<(crate::math::Vec3, Vec<String>)> {
+        let l = d.landmark(id)?;
+        if let Some(b) = &l.bone {
+            let mut owners = vec![b.clone()];
+            owners.extend(parent(b));
+            return Some((*positions.get(b)?, owners));
+        }
+        let sid = l.socket.as_ref()?;
+        let sock = c.sockets.iter().find(|s| s.id == *sid)?;
+        Some((fk.socket(sid)?.translation, vec![sock.parent.clone()]))
+    };
+    let ref_h = d.reference_height_px;
+    if !(ref_h > 0.0) || !(c.height > 0.0) {
+        return;
+    }
+    for f in &d.frames {
+        let (Some((po, bo)), Some((px, bx)), Some(lo), Some(lx)) =
+            (point(&f.origin), point(&f.axis), d.landmark(&f.origin), d.landmark(&f.axis))
+        else {
+            continue;
+        };
+        if !bo.iter().any(|b| bx.contains(b)) {
+            continue;
+        }
+        let rig = (px - po).length();
+        if !(rig > 1e-6) {
+            continue;
+        }
+        let drawn = curve::dist(lo.position, lx.position) * c.height / ref_h;
+        let ratio = drawn / rig;
+        if !(ratio <= 1.0 + LANDMARK_SCALE_TOL) {
+            out.push(
+                Issue::review(
+                    codes::LANDMARK_SCALE,
+                    "Khung xương 2D trên canvas dài hơn xương thật của rig: mốc có thể đặt sai",
+                )
+                .ids([f.bone.clone(), f.origin.clone(), f.axis.clone()])
+                .evidence(format!(
+                    "drawnM={drawn:.4} rigM={rig:.4} ratio={ratio:.3} max={}",
+                    1.0 + LANDMARK_SCALE_TOL
+                )),
+            );
+        }
+    }
+}
+
+/// Kiểm ở mức thư viện các tranh cùng chủ, cùng góc, cùng vùng (và cùng điều kiện nắm): dải
+/// chồng giữa hai miền tư thế liền kề (`POSE_BAND_NARROW`) và phần `Limb.flexDeg` không tranh nào
+/// phủ (`POSE_GAP`).
+pub fn validate_drawing_set(lib: &Library) -> Vec<Issue> {
+    let mut groups: BTreeMap<(String, String, String, String), Vec<&Drawing>> = BTreeMap::new();
+    for d in &lib.drawings {
+        let mut grips: Vec<String> = d
+            .domain
+            .grips
+            .iter()
+            .map(|g| format!("{}={}", g.socket, g.gripping))
+            .collect();
+        grips.sort();
+        groups
+            .entry((d.owner.to_string(), d.view.clone(), d.region.clone(), grips.join(",")))
+            .or_default()
+            .push(d);
+    }
+    let mut issues = Vec::new();
+    for ((owner, view, region, _), ds) in &groups {
+        let Some(c) = DocRef::parse(owner).and_then(|r| lib.character(&r)) else {
+            continue;
+        };
+        let mut joints: Vec<&str> = ds
+            .iter()
+            .flat_map(|d| d.domain.poses.iter().map(|p| p.joint.as_str()))
+            .collect();
+        joints.sort();
+        joints.dedup();
+        for joint in joints {
+            // Tranh không ràng buộc khớp này dùng được ở mọi góc: không có hở.
+            let mut bands: Vec<(f64, f64, String)> = Vec::new();
+            let mut unconstrained = false;
+            for d in ds {
+                match d.domain.poses.iter().find(|p| p.joint == joint) {
+                    Some(p) => bands.push((p.angle_deg[0], p.angle_deg[1], d.doc_ref().to_string())),
+                    None => unconstrained = true,
+                }
+            }
+            bands.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+            for pair in bands.windows(2) {
+                let (a, b) = (&pair[0], &pair[1]);
+                let overlap = a.1.min(b.1) - a.0.max(b.0);
+                if overlap >= 0.0 && overlap < 2.0 * POSE_HYSTERESIS_DEG && b.1 > a.1 {
+                    issues.push(
+                        Issue::review(
+                            codes::POSE_BAND_NARROW,
+                            "Hai tranh liền kề chồng miền tư thế quá hẹp: bộ chọn có thể đổi qua lại",
+                        )
+                        .ids([a.2.clone(), b.2.clone(), joint.to_string()])
+                        .evidence(format!(
+                            "overlap={overlap} min={}",
+                            2.0 * POSE_HYSTERESIS_DEG
+                        )),
+                    );
+                }
+            }
+            if unconstrained {
+                continue;
+            }
+            let Some(limb) = c.limbs.iter().find(|l| l.joints[1] == joint) else {
+                continue;
+            };
+            let [lo, hi] = limb.flex_deg;
+            let mut cursor = lo;
+            let mut gaps = Vec::new();
+            for (a, b, _) in &bands {
+                if *a > cursor {
+                    gaps.push(format!("[{cursor}, {}]", a.min(hi)));
+                }
+                cursor = cursor.max(*b);
+                if cursor >= hi {
+                    break;
+                }
+            }
+            if cursor < hi {
+                gaps.push(format!("[{cursor}, {hi}]"));
+            }
+            gaps.retain(|g| !g.is_empty());
+            if !gaps.is_empty() {
+                issues.push(
+                    Issue::note(
+                        codes::POSE_GAP,
+                        "Miền tư thế của các tranh không phủ hết tầm gập của chi; khi diễn vào \
+                         khoảng hở sẽ cần tranh",
+                    )
+                    .ids([owner.clone(), view.clone(), region.clone(), joint.to_string()])
+                    .evidence(format!("gaps={} flexDeg=[{lo}, {hi}]", gaps.join(" "))),
+                );
+            }
+        }
+    }
+    issues
+}
+
+/// Kiểm một bản nháp từ ảnh phẳng: chủ, tài sản, kích thước; bản nháp còn chờ họa sĩ được ghi chú
+/// `DRAWING_DRAFT` (không bao giờ là tranh dùng được).
+pub fn validate_draft(d: &DrawingDraft, lib: Option<&Library>) -> Vec<Issue> {
+    let mut out = Out::new(d.doc_ref().to_string());
+    if out.non_finite(d) {
+        return out.issues;
+    }
+    if d.id.trim().is_empty() {
+        out.push(Issue::block(codes::EMPTY_ID, "Bản nháp có ID rỗng"));
+    }
+    if d.canvas.width == 0 || d.canvas.height == 0 {
+        out.push(Issue::block(codes::BAD_VALUE, "Canvas của bản nháp phải có kích thước dương"));
+    }
+    if let Some(lib) = lib {
+        if lib.character(&d.owner).is_none() {
+            out.bad_ref("owner", "Chủ của bản nháp", &d.owner);
+        }
+        if lib.asset(&d.asset).is_none() {
+            out.bad_ref("asset", "Tài sản của bản nháp", &d.asset);
+        }
+    }
+    for p in d.palette.iter().filter(|p| !is_hex_color(&p.color)) {
+        out.push(
+            Issue::block(codes::BAD_VALUE, "Màu của bảng màu phải có dạng #rrggbb")
+                .id("palette")
+                .evidence(p.color.clone()),
+        );
+    }
+    if d.status == DraftStatus::AwaitingArtist {
+        out.push(
+            Issue::note(
+                codes::DRAWING_DRAFT,
+                "Ảnh phẳng mới là bản nháp chờ họa sĩ: không dùng để dựng, không vào thư viện tranh",
+            )
+            .evidence(format!(
+                "landmarks={} unknownRegions={}",
+                d.landmarks.len(),
+                d.unknown_regions.len()
+            )),
+        );
     }
     out.issues
 }
@@ -2244,6 +2949,34 @@ pub fn validate_style(s: &Style) -> Vec<Issue> {
         "Ngưỡng kiểm nét",
         t.gap_w.min(t.tangent_deg).min(t.width_jump).min(t.boil_w),
     );
+    // Phong cách chỉ được SIẾT ngưỡng v1; nới ngưỡng phải đi qua ngoại lệ có người duyệt, vùng và
+    // khoảng hết hạn (SPEC 713), không qua phong cách cho cả dự án.
+    let v1 = crate::model::InkTolerances::default();
+    for (name, got, max) in [
+        ("gapW", t.gap_w, v1.gap_w),
+        ("tangentDeg", t.tangent_deg, v1.tangent_deg),
+        ("widthJump", t.width_jump, v1.width_jump),
+        ("boilW", t.boil_w, v1.boil_w),
+    ] {
+        if got > max {
+            out.push(
+                Issue::review(
+                    codes::STYLE_TOLERANCE_LOOSENED,
+                    "Ngưỡng của phong cách nới quá ngưỡng v1; dùng ngoại lệ có người duyệt thay vì \
+                     nới cho cả phong cách",
+                )
+                .id(format!("tolerances.{name}"))
+                .evidence(format!("value={got} v1={max}")),
+            );
+        }
+    }
+    if let Some(c) = s.ink_color.as_ref().filter(|c| !is_hex_color(c)) {
+        out.push(
+            Issue::block(codes::BAD_VALUE, "Màu nét của phong cách phải có dạng #rrggbb")
+                .id("inkColor")
+                .evidence(c.clone()),
+        );
+    }
     out.issues
 }
 
@@ -2341,7 +3074,8 @@ pub fn validate_manifest(m: &HybridManifest) -> Vec<Issue> {
             }
         }
     }
-    for (group, pins) in m.library.groups() {
+    let drafts: (&str, &[Pin]) = ("drafts", &m.drafts);
+    for (group, pins) in m.library.groups().into_iter().chain([drafts]) {
         let mut seen: BTreeMap<(String, u32), &Pin> = BTreeMap::new();
         for p in pins {
             match seen.insert((p.id.clone(), p.version), p) {
@@ -2838,6 +3572,9 @@ pub fn validate_bundle_for(
     pinned!("styles", &m.library.styles, lib.styles, validate_style);
     pinned!("drawings", &m.library.drawings, lib.drawings, drawing);
     pinned!("assets", &m.library.assets, lib.assets, validate_asset);
+    let draft = |d: &DrawingDraft| validate_draft(d, Some(lib));
+    pinned!("drafts", &m.drafts, bundle.drafts, draft);
+    all.extend(validate_drawing_set(lib));
 
     // Lỗi của dữ liệu nằm trong manifest (shot, nhịp kể) mang đường dẫn tài liệu và ID cảnh.
     let in_scene = |scene: &str, issues: Vec<Issue>| -> Vec<Issue> {
@@ -3029,7 +3766,7 @@ pub fn validate_bundle_for(
 
     let mut by_check: BTreeMap<&'static str, Vec<Issue>> = BTreeMap::new();
     for i in all {
-        by_check.entry(check_of(&i.code)).or_default().push(i);
+        by_check.entry(check_for(&i)).or_default().push(i);
     }
     let scope = format!(
         "{} cảnh, {} take, {} nhân vật, {} đạo cụ, {} tranh, {} phong cách, {} tài sản",
@@ -3058,7 +3795,9 @@ pub fn validate_bundle_for(
             checks::VIEW_SET if lib.characters.is_empty() && lib.props.is_empty() => {
                 none("nhân vật hay đạo cụ")
             }
-            checks::DRAWING_DATA if lib.drawings.is_empty() => none("tranh"),
+            checks::DRAWING_DATA if lib.drawings.is_empty() && bundle.drafts.is_empty() => {
+                none("tranh hay bản nháp")
+            }
             checks::RIGHTS_DATA if lib.assets.is_empty() => none("tài sản nguồn"),
             checks::STORY_STATE if m.scenes.iter().all(|s| s.beats.is_empty()) => none("nhịp kể"),
             _ => None,
@@ -3194,6 +3933,7 @@ mod tests {
             manifest,
             takes: vec![w.take.clone()],
             library: w.library(),
+            drafts: vec![],
         }
     }
 
@@ -3719,6 +4459,8 @@ mod tests {
             },
             approval: Approval::Draft,
             tags: vec![],
+            rights_holder: None,
+            license: None,
         }
     }
 

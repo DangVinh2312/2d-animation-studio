@@ -18,4 +18,12 @@ sha256?: Digest, licenseEvidence: string, attribution: string,
 /**
  * Ngày lấy nguồn, dạng `YYYY-MM-DD`, nếu biết.
  */
-acquired?: string, rights: Rights, approval: Approval, tags: Array<string>, };
+acquired?: string, rights: Rights, approval: Approval, tags: Array<string>, 
+/**
+ * Chủ sở hữu quyền (người hoặc tổ chức).
+ */
+rightsHolder?: string, 
+/**
+ * Mã hoặc tên giấy phép, ví dụ `project-owned`, `CC0-1.0`.
+ */
+license?: string, };

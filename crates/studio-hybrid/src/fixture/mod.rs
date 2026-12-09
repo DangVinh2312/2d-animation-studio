@@ -4,11 +4,14 @@
 //! - [`world`]: bộ chuyển sơ đồ → thế giới với tỷ lệ khai báo, dựng `Take` / `Character` / `Prop`
 //!   tương ứng và kiểm trục, bên, pha.
 //! - [`scenes`]: cảnh thử 3D dựng bằng hàm tham số (T01 đi tới/dừng/đi lùi, T03 trao hộp) trên hai
-//!   tỷ lệ cơ thể, cùng các biến thể lỗi.
+//!   tỷ lệ cơ thể, cùng các biến thể lỗi; T02 (khuỷu gập sâu) cho dựng hình cuối.
+//! - [`art`]: bộ tranh thử sinh bằng mã; [`staged`]: cảnh thử đã khoác tranh qua đường nhập.
 //!
 //! `transfer.json` và `fix.json` được nhúng nguyên văn từ bộ khởi động.
+pub mod art;
 pub mod lab;
 pub mod scenes;
+pub mod staged;
 pub mod world;
 
 /// `examples/transfer.json` của bộ khởi động.
