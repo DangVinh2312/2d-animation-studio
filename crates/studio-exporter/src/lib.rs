@@ -113,7 +113,12 @@ mod tests {
         let out = root.join("export-test.mp4");
         let mut last = (0, 0);
         export_mp4(&s.project, Some(&dir), &out, &ffmpeg, &AtomicBool::new(false), |a, b| last = (a, b)).unwrap();
-        assert_eq!(last, (72, 72)); // 2.4s × 30fps
+        // Lồng tiếng chỉ kéo dài cảnh, không rút ngắn: số khung = ceil(thời lượng cảnh × fps),
+        // và cảnh phải đủ dài để chứa giọng 2 s.
+        let fps = s.project.settings.fps as f64;
+        let expected = ((s.project.total_duration() * fps).ceil() as u32).max(1);
+        assert!(s.project.total_duration() >= v.duration, "cảnh ngắn hơn giọng");
+        assert_eq!(last, (expected, expected));
         let info = String::from_utf8_lossy(&std::process::Command::new(&ffmpeg).arg("-i").arg(&out).output().unwrap().stderr).to_string();
         println!("{info}");
         assert!(info.contains("h264") && info.contains("yuv420p") && info.contains("640x360") && info.contains("aac"));

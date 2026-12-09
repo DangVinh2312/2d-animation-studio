@@ -1,0 +1,426 @@
+{
+  "assets": {
+    "backgrounds": [],
+    "characters": [
+      {
+        "bottom": "#111111",
+        "build": "slim",
+        "hair": "#111111",
+        "hairStyle": "long",
+        "hat": "none",
+        "id": "ch1",
+        "name": "Lan",
+        "outfit": "casual",
+        "skin": "#ffe0bd",
+        "top": "#ffffff"
+      },
+      {
+        "bottom": "#ffffff",
+        "build": "tall",
+        "hair": "#111111",
+        "hairStyle": "short",
+        "hat": "none",
+        "id": "ch2",
+        "name": "Minh",
+        "outfit": "casual",
+        "skin": "#ffd9b3",
+        "top": "#ffffff"
+      }
+    ],
+    "props": []
+  },
+  "id": "film_baseline_a",
+  "scenes": [
+    {
+      "actors": [
+        {
+          "actions": [
+            {
+              "actionName": "carry",
+              "easing": "easeInOut",
+              "endTime": 1.6666666666666667,
+              "expression": "happy",
+              "id": "ac1",
+              "startTime": 0.0
+            }
+          ],
+          "characterId": "ch1",
+          "customKeyframes": [
+            {
+              "bone": "lean",
+              "time": 1.2,
+              "x": 0.05,
+              "y": 0.0
+            },
+            {
+              "bone": "lean",
+              "time": 1.5,
+              "x": 0.18,
+              "y": 0.0
+            }
+          ],
+          "faceSwaps": [],
+          "flipX": false,
+          "foreground": false,
+          "gags": [],
+          "id": "a1",
+          "interactions": [
+            {
+              "endTime": 1.6666666666666667,
+              "kind": "hold_hands",
+              "startTime": 1.2,
+              "targetId": "a2"
+            }
+          ],
+          "lookAt": {
+            "targetId": "a2"
+          },
+          "scale": 1.35,
+          "squash": 1.0,
+          "turns": [],
+          "view": "three_quarter",
+          "x": 865.0,
+          "y": 864.0,
+          "zIndex": 1.0
+        },
+        {
+          "actions": [
+            {
+              "actionName": "carry",
+              "easing": "easeInOut",
+              "endTime": 1.6666666666666667,
+              "expression": "neutral",
+              "id": "ac2",
+              "startTime": 0.0
+            }
+          ],
+          "characterId": "ch2",
+          "customKeyframes": [
+            {
+              "bone": "hL",
+              "time": 0.0,
+              "x": -0.22,
+              "y": 0.9
+            },
+            {
+              "bone": "hR",
+              "time": 0.0,
+              "x": 0.22,
+              "y": 0.9
+            },
+            {
+              "bone": "hip",
+              "time": 1.2,
+              "x": 0.0,
+              "y": 0.0
+            },
+            {
+              "bone": "hip",
+              "time": 1.5,
+              "x": 0.0,
+              "y": 0.14
+            },
+            {
+              "bone": "lean",
+              "time": 1.2,
+              "x": 0.0,
+              "y": 0.0
+            },
+            {
+              "bone": "lean",
+              "time": 1.5,
+              "x": 0.22,
+              "y": 0.0
+            }
+          ],
+          "faceSwaps": [],
+          "flipX": true,
+          "foreground": false,
+          "gags": [],
+          "id": "a2",
+          "interactions": [
+            {
+              "endTime": 1.6666666666666667,
+              "kind": "hold_hands",
+              "startTime": 1.2,
+              "targetId": "a1"
+            }
+          ],
+          "lookAt": {
+            "targetId": "p1"
+          },
+          "scale": 1.35,
+          "squash": 1.0,
+          "turns": [],
+          "view": "three_quarter",
+          "x": 1055.0,
+          "y": 864.0,
+          "zIndex": 2.0
+        }
+      ],
+      "audio": {
+        "text": ""
+      },
+      "backgroundId": "blank",
+      "camera": {
+        "easing": "easeInOut",
+        "roll": 0.0,
+        "shakes": [],
+        "x": 960.0,
+        "y": 668.0,
+        "zoom": 2.3
+      },
+      "duration": 1.6666666666666667,
+      "explainers": [],
+      "id": "s1",
+      "lighting": {
+        "bokeh": "none",
+        "cones": [],
+        "haloRadius": 14.0,
+        "mode": "day_paper_animatic"
+      },
+      "name": "Lan đưa hộp",
+      "props": [
+        {
+          "attach": {
+            "actorId": "a1",
+            "hand": "R"
+          },
+          "bend": 0.0,
+          "id": "p1",
+          "propId": "cake",
+          "rotation": 0.0,
+          "scale": 0.6,
+          "x": 960.0,
+          "y": 540.0,
+          "zIndex": 5.0
+        }
+      ],
+      "subtitles": [],
+      "transition": "cut",
+      "transitionDensity": 1.0,
+      "transitionDuration": 0.4,
+      "vfx": []
+    },
+    {
+      "actors": [
+        {
+          "actions": [
+            {
+              "actionName": "carry",
+              "easing": "easeInOut",
+              "endTime": 2.3333333333333335,
+              "expression": "happy",
+              "id": "ac3",
+              "startTime": 0.0
+            }
+          ],
+          "characterId": "ch1",
+          "customKeyframes": [
+            {
+              "bone": "hL",
+              "time": 0.0,
+              "x": 0.62,
+              "y": 0.42
+            },
+            {
+              "bone": "hL",
+              "time": 0.3333333333333333,
+              "x": 0.62,
+              "y": 0.42
+            },
+            {
+              "bone": "hL",
+              "time": 0.8333333333333333,
+              "x": -0.22,
+              "y": 0.9
+            },
+            {
+              "bone": "hR",
+              "time": 0.0,
+              "x": 0.22,
+              "y": 0.9
+            },
+            {
+              "bone": "lean",
+              "time": 0.0,
+              "x": 0.18,
+              "y": 0.0
+            },
+            {
+              "bone": "lean",
+              "time": 0.3333333333333333,
+              "x": 0.18,
+              "y": 0.0
+            },
+            {
+              "bone": "lean",
+              "time": 0.6333333333333333,
+              "x": 0.0,
+              "y": 0.0
+            }
+          ],
+          "faceSwaps": [],
+          "flipX": false,
+          "foreground": false,
+          "gags": [],
+          "id": "a3",
+          "interactions": [
+            {
+              "endTime": 0.6333333333333333,
+              "kind": "hold_hands",
+              "startTime": 0.0,
+              "targetId": "a4"
+            }
+          ],
+          "lookAt": {
+            "targetId": "a4"
+          },
+          "scale": 1.35,
+          "squash": 1.0,
+          "turns": [],
+          "view": "three_quarter",
+          "x": 865.0,
+          "y": 864.0,
+          "zIndex": 1.0
+        },
+        {
+          "actions": [
+            {
+              "actionName": "carry",
+              "easing": "easeInOut",
+              "endTime": 2.3333333333333335,
+              "expression": "happy",
+              "id": "ac4",
+              "startTime": 0.0
+            }
+          ],
+          "characterId": "ch2",
+          "customKeyframes": [
+            {
+              "bone": "hip",
+              "time": 0.0,
+              "x": 0.0,
+              "y": 0.14
+            },
+            {
+              "bone": "lean",
+              "time": 0.0,
+              "x": 0.22,
+              "y": 0.0
+            },
+            {
+              "bone": "hip",
+              "time": 0.6666666666666666,
+              "x": 0.0,
+              "y": 0.14
+            },
+            {
+              "bone": "lean",
+              "time": 0.6666666666666666,
+              "x": 0.22,
+              "y": 0.0
+            },
+            {
+              "bone": "hip",
+              "time": 0.9666666666666666,
+              "x": 0.0,
+              "y": 0.0
+            },
+            {
+              "bone": "lean",
+              "time": 0.9666666666666666,
+              "x": 0.05,
+              "y": 0.0
+            }
+          ],
+          "faceSwaps": [],
+          "flipX": true,
+          "foreground": false,
+          "gags": [],
+          "id": "a4",
+          "interactions": [
+            {
+              "endTime": 0.9666666666666666,
+              "kind": "hold_hands",
+              "startTime": 0.0,
+              "targetId": "a3"
+            }
+          ],
+          "lookAt": {
+            "targetId": "p2"
+          },
+          "scale": 1.35,
+          "squash": 1.0,
+          "turns": [],
+          "view": "three_quarter",
+          "x": 1055.0,
+          "y": 864.0,
+          "zIndex": 2.0
+        }
+      ],
+      "audio": {
+        "text": ""
+      },
+      "backgroundId": "blank",
+      "camera": {
+        "easing": "easeInOut",
+        "roll": 0.0,
+        "shakes": [],
+        "x": 960.0,
+        "y": 668.0,
+        "zoom": 2.3
+      },
+      "duration": 2.3333333333333335,
+      "explainers": [],
+      "id": "s2",
+      "lighting": {
+        "bokeh": "none",
+        "cones": [],
+        "haloRadius": 14.0,
+        "mode": "day_paper_animatic"
+      },
+      "name": "Minh nhận hộp",
+      "props": [
+        {
+          "attach": {
+            "actorId": "a4",
+            "hand": "R"
+          },
+          "bend": 0.0,
+          "id": "p2",
+          "propId": "cake",
+          "rotation": 0.0,
+          "scale": 0.6,
+          "x": 960.0,
+          "y": 540.0,
+          "zIndex": 5.0
+        }
+      ],
+      "subtitles": [],
+      "transition": "cut",
+      "transitionDensity": 1.0,
+      "transitionDuration": 0.4,
+      "vfx": []
+    }
+  ],
+  "settings": {
+    "artStyle": "animatic_ink",
+    "bgmVolume": 0.3,
+    "font": "Patrick Hand",
+    "fps": 24,
+    "height": 1080,
+    "renderMode": "color",
+    "steppedFps": 12,
+    "styleConfig": {
+      "lightAngle": 45.0,
+      "lineWeight": 1.0,
+      "palette": []
+    },
+    "subtitleBg": "rgba(0,0,0,0.55)",
+    "voiceId": "Kore",
+    "width": 1920
+  },
+  "title": "Bản A — Lan trao hộp cho Minh",
+  "version": "5.0"
+}

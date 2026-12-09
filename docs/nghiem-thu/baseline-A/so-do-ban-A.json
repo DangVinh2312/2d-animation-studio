@@ -1,0 +1,979 @@
+{
+  "buildCommands": {
+    "commands": 46,
+    "params": 251,
+    "payloadBytes": 5653,
+    "perPhase": [
+      {
+        "commands": 3,
+        "params": 7,
+        "payloadBytes": 878,
+        "phase": "khoi-tao"
+      },
+      {
+        "commands": 19,
+        "params": 112,
+        "payloadBytes": 2154,
+        "phase": "canh-1"
+      },
+      {
+        "commands": 24,
+        "params": 132,
+        "payloadBytes": 2621,
+        "phase": "canh-2"
+      }
+    ],
+    "perTool": [
+      {
+        "count": 1,
+        "tool": "new_project (host)"
+      },
+      {
+        "count": 1,
+        "tool": "set_project"
+      },
+      {
+        "count": 2,
+        "tool": "create_scene"
+      },
+      {
+        "count": 4,
+        "tool": "spawn_character"
+      },
+      {
+        "count": 2,
+        "tool": "spawn_prop"
+      },
+      {
+        "count": 4,
+        "tool": "set_character_orientation"
+      },
+      {
+        "count": 4,
+        "tool": "play_action"
+      },
+      {
+        "count": 21,
+        "tool": "set_rig_pose"
+      },
+      {
+        "count": 4,
+        "tool": "set_interaction"
+      },
+      {
+        "count": 2,
+        "tool": "set_camera"
+      },
+      {
+        "count": 1,
+        "tool": "remove"
+      }
+    ]
+  },
+  "edits": [
+    {
+      "commands": {
+        "commands": 7,
+        "params": 42,
+        "payloadBytes": 835,
+        "perPhase": [
+          {
+            "commands": 7,
+            "params": 42,
+            "payloadBytes": 835,
+            "phase": "sua-1"
+          }
+        ],
+        "perTool": [
+          {
+            "count": 1,
+            "tool": "set_interaction"
+          },
+          {
+            "count": 6,
+            "tool": "set_rig_pose"
+          }
+        ]
+      },
+      "geometryAfter": {
+        "H": {
+          "lanPx": 330.096,
+          "minhPx": 363.944,
+          "threshold0_003H": 0.99,
+          "threshold0_005H": 1.65,
+          "usedPx": 330.096
+        },
+        "armLengthDriftPct": {
+          "lan": 0.0,
+          "minh": 0.0
+        },
+        "boxStepAtCut": 3.215,
+        "boxStepPerFrame": {
+          "maxOverH": 0.122,
+          "maxPx": 40.274,
+          "n": 95,
+          "p95OverH": 0.051,
+          "p95Px": 16.901,
+          "worstFrame": 60
+        },
+        "cameraZoom": 2.3,
+        "firstFrameHandsWithin0_005H": 40,
+        "footSlip": {
+          "lanLeft": {
+            "maxOverH": 0.0,
+            "maxPx": 0.0,
+            "n": 96,
+            "p95OverH": 0.0,
+            "p95Px": 0.0,
+            "worstFrame": 0
+          },
+          "lanRight": {
+            "maxOverH": 0.0,
+            "maxPx": 0.0,
+            "n": 96,
+            "p95OverH": 0.0,
+            "p95Px": 0.0,
+            "worstFrame": 0
+          },
+          "minhLeft": {
+            "maxOverH": 0.002,
+            "maxPx": 0.504,
+            "n": 96,
+            "p95OverH": 0.001,
+            "p95Px": 0.241,
+            "worstFrame": 60
+          },
+          "minhRight": {
+            "maxOverH": 0.002,
+            "maxPx": 0.504,
+            "n": 96,
+            "p95OverH": 0.001,
+            "p95Px": 0.241,
+            "worstFrame": 60
+          }
+        },
+        "gripError_touchToCut": {
+          "maxOverH": 0.057,
+          "maxPx": 18.756,
+          "n": 4,
+          "p95OverH": 0.057,
+          "p95Px": 18.756,
+          "worstFrame": 36
+        },
+        "gripError_touchToRelease": {
+          "maxOverH": 0.057,
+          "maxPx": 18.756,
+          "n": 12,
+          "p95OverH": 0.057,
+          "p95Px": 18.756,
+          "worstFrame": 36
+        },
+        "handGapAtFrames": {
+          "30": 37.809,
+          "34": 33.158,
+          "36": 18.756,
+          "39": 7.096,
+          "40": 0.703,
+          "47": 0.452,
+          "48": 0.325,
+          "52": 23.071,
+          "56": 44.852,
+          "60": 61.246,
+          "74": 92.967
+        },
+        "popAtCut": {
+          "frames": [
+            39,
+            40
+          ],
+          "lan": {
+            "armLengthPct": 0.0,
+            "headPx": 0.664,
+            "heightPct": -0.434,
+            "leftHandPx": 1.394,
+            "legLengthPct": 0.0,
+            "rightHandPx": 3.394,
+            "rootPx": 0.0
+          },
+          "minh": {
+            "armLengthPct": 0.0,
+            "headPx": 19.747,
+            "heightPct": 0.698,
+            "leftHandPx": 10.477,
+            "legLengthPct": 0.0,
+            "rightHandPx": 9.994,
+            "rootPx": 0.0
+          }
+        },
+        "unit": "px sân khấu (nhân zoom camera để ra px trên ảnh)"
+      },
+      "intent": "Chỉ tay phải của Minh tới hộp trễ 4 khung (36→40); hộp, Lan và mọi thứ khác giữ nguyên.",
+      "movedPoints": [
+        {
+          "frames": "32–39",
+          "maxPx": 5.943,
+          "point": "hộp (điểm cầm)",
+          "worstFrame": 36
+        },
+        {
+          "frames": "32–39",
+          "maxPx": 5.943,
+          "point": "Lan: tay phải",
+          "worstFrame": 36
+        },
+        {
+          "frames": "30–39",
+          "maxPx": 31.868,
+          "point": "Minh: đầu",
+          "worstFrame": 34
+        },
+        {
+          "frames": "30–39",
+          "maxPx": 38.473,
+          "point": "Minh: tay phải",
+          "worstFrame": 34
+        },
+        {
+          "frames": "30–39",
+          "maxPx": 20.729,
+          "point": "Minh: tay trái",
+          "worstFrame": 34
+        },
+        {
+          "frames": "30–39",
+          "maxPx": 0.466,
+          "point": "Minh: chân trái",
+          "worstFrame": 38
+        },
+        {
+          "frames": "30–39",
+          "maxPx": 0.466,
+          "point": "Minh: chân phải",
+          "worstFrame": 38
+        }
+      ],
+      "name": "cham-tre-4-khung",
+      "pixelDiff": {
+        "comparedAt": "960×540",
+        "frames": "30–39",
+        "framesChanged": 10,
+        "meanChangedShareOverChangedFrames": 0.093,
+        "unionBBox1080p": {
+          "shareOfFrame": 0.293,
+          "x0": 660,
+          "x1": 1340,
+          "y0": 122,
+          "y1": 1014
+        },
+        "worstFrame": 35,
+        "worstFrameChangedShare": 0.112
+      },
+      "sheet": "docs/nghiem-thu/baseline-A/A_sua1_cham-tre-4-khung.png",
+      "sheetFrames": [
+        32,
+        34,
+        36,
+        38,
+        39,
+        40,
+        42,
+        48
+      ],
+      "verdict": "LÀM ĐƯỢC (một lệnh) nhờ đã khai báo tương tác riêng cho từng người"
+    },
+    {
+      "commands": {
+        "commands": 8,
+        "params": 48,
+        "payloadBytes": 904,
+        "perPhase": [
+          {
+            "commands": 8,
+            "params": 48,
+            "payloadBytes": 904,
+            "phase": "sua-2"
+          }
+        ],
+        "perTool": [
+          {
+            "count": 8,
+            "tool": "set_rig_pose"
+          }
+        ]
+      },
+      "geometryAfter": {
+        "H": {
+          "lanPx": 330.096,
+          "minhPx": 363.944,
+          "threshold0_003H": 0.99,
+          "threshold0_005H": 1.65,
+          "usedPx": 330.096
+        },
+        "armLengthDriftPct": {
+          "lan": 0.0,
+          "minh": 0.0
+        },
+        "boxStepAtCut": 1.409,
+        "boxStepPerFrame": {
+          "maxOverH": 0.119,
+          "maxPx": 39.378,
+          "n": 95,
+          "p95OverH": 0.051,
+          "p95Px": 16.901,
+          "worstFrame": 4
+        },
+        "cameraZoom": 2.3,
+        "firstFrameHandsWithin0_005H": 36,
+        "footSlip": {
+          "lanLeft": {
+            "maxOverH": 0.026,
+            "maxPx": 8.446,
+            "n": 96,
+            "p95OverH": 0.026,
+            "p95Px": 8.425,
+            "worstFrame": 36
+          },
+          "lanRight": {
+            "maxOverH": 0.011,
+            "maxPx": 3.535,
+            "n": 96,
+            "p95OverH": 0.011,
+            "p95Px": 3.525,
+            "worstFrame": 36
+          },
+          "minhLeft": {
+            "maxOverH": 0.001,
+            "maxPx": 0.232,
+            "n": 96,
+            "p95OverH": 0.0,
+            "p95Px": 0.164,
+            "worstFrame": 60
+          },
+          "minhRight": {
+            "maxOverH": 0.001,
+            "maxPx": 0.232,
+            "n": 96,
+            "p95OverH": 0.0,
+            "p95Px": 0.164,
+            "worstFrame": 60
+          }
+        },
+        "gripError_touchToCut": {
+          "maxOverH": 0.003,
+          "maxPx": 1.112,
+          "n": 4,
+          "p95OverH": 0.003,
+          "p95Px": 1.112,
+          "worstFrame": 38
+        },
+        "gripError_touchToRelease": {
+          "maxOverH": 0.003,
+          "maxPx": 1.112,
+          "n": 12,
+          "p95OverH": 0.003,
+          "p95Px": 1.112,
+          "worstFrame": 38
+        },
+        "handGapAtFrames": {
+          "30": 37.077,
+          "34": 6.773,
+          "36": 0.589,
+          "39": 1.112,
+          "40": 0.703,
+          "47": 0.452,
+          "48": 0.325,
+          "52": 23.949,
+          "56": 46.131,
+          "60": 61.585,
+          "74": 92.967
+        },
+        "popAtCut": {
+          "frames": [
+            39,
+            40
+          ],
+          "lan": {
+            "armLengthPct": 0.0,
+            "headPx": 0.664,
+            "heightPct": -0.434,
+            "leftHandPx": 1.394,
+            "legLengthPct": 0.0,
+            "rightHandPx": 1.13,
+            "rootPx": 0.0
+          },
+          "minh": {
+            "armLengthPct": 0.0,
+            "headPx": 1.176,
+            "heightPct": 0.698,
+            "leftHandPx": 0.253,
+            "legLengthPct": 0.0,
+            "rightHandPx": 0.297,
+            "rootPx": 0.0
+          }
+        },
+        "unit": "px sân khấu (nhân zoom camera để ra px trên ảnh)"
+      },
+      "intent": "Chỉ hộp và hai bàn tay đang giữ hộp cao thêm ~5 cm trong lúc trao; thân, đầu, chân giữ nguyên.",
+      "movedPoints": [
+        {
+          "frames": "30–63",
+          "maxPx": 10.357,
+          "point": "hộp (điểm cầm)",
+          "worstFrame": 36
+        },
+        {
+          "frames": "30–55",
+          "maxPx": 12.816,
+          "point": "Lan: đầu",
+          "worstFrame": 34
+        },
+        {
+          "frames": "30–55",
+          "maxPx": 10.357,
+          "point": "Lan: tay phải",
+          "worstFrame": 36
+        },
+        {
+          "frames": "30–55",
+          "maxPx": 11.199,
+          "point": "Lan: tay trái",
+          "worstFrame": 34
+        },
+        {
+          "frames": "30–55",
+          "maxPx": 8.446,
+          "point": "Lan: chân trái",
+          "worstFrame": 36
+        },
+        {
+          "frames": "30–55",
+          "maxPx": 3.535,
+          "point": "Lan: chân phải",
+          "worstFrame": 36
+        },
+        {
+          "frames": "30–63",
+          "maxPx": 10.315,
+          "point": "Minh: đầu",
+          "worstFrame": 38
+        },
+        {
+          "frames": "30–63",
+          "maxPx": 10.353,
+          "point": "Minh: tay phải",
+          "worstFrame": 36
+        },
+        {
+          "frames": "30–63",
+          "maxPx": 10.315,
+          "point": "Minh: tay trái",
+          "worstFrame": 38
+        },
+        {
+          "frames": "30–35, 58–63",
+          "maxPx": 0.272,
+          "point": "Minh: chân trái",
+          "worstFrame": 60
+        },
+        {
+          "frames": "30–35, 58–63",
+          "maxPx": 0.272,
+          "point": "Minh: chân phải",
+          "worstFrame": 60
+        }
+      ],
+      "name": "nang-hop-5cm",
+      "pixelDiff": {
+        "comparedAt": "960×540",
+        "frames": "30–63",
+        "framesChanged": 34,
+        "meanChangedShareOverChangedFrames": 0.116,
+        "unionBBox1080p": {
+          "shareOfFrame": 0.327,
+          "x0": 586,
+          "x1": 1338,
+          "y0": 116,
+          "y1": 1018
+        },
+        "worstFrame": 37,
+        "worstFrameChangedShare": 0.138
+      },
+      "sheet": "docs/nghiem-thu/baseline-A/A_sua2_nang-hop-5cm.png",
+      "sheetFrames": [
+        30,
+        36,
+        40,
+        47,
+        48,
+        56,
+        62,
+        74
+      ],
+      "verdict": "LÀM ĐƯỢC MỘT PHẦN: hộp lên nhưng phải nâng hông cả hai người"
+    },
+    {
+      "commands": {
+        "commands": 1,
+        "params": 3,
+        "payloadBytes": 85,
+        "perPhase": [
+          {
+            "commands": 1,
+            "params": 3,
+            "payloadBytes": 85,
+            "phase": "sua-3"
+          }
+        ],
+        "perTool": [
+          {
+            "count": 1,
+            "tool": "set_camera_framing"
+          }
+        ]
+      },
+      "geometryAfter": {
+        "H": {
+          "lanPx": 330.096,
+          "minhPx": 363.944,
+          "threshold0_003H": 0.99,
+          "threshold0_005H": 1.65,
+          "usedPx": 330.096
+        },
+        "armLengthDriftPct": {
+          "lan": 0.0,
+          "minh": 0.0
+        },
+        "boxStepAtCut": 1.409,
+        "boxStepPerFrame": {
+          "maxOverH": 0.122,
+          "maxPx": 40.274,
+          "n": 95,
+          "p95OverH": 0.051,
+          "p95Px": 16.901,
+          "worstFrame": 60
+        },
+        "cameraZoom": 2.3,
+        "firstFrameHandsWithin0_005H": 36,
+        "footSlip": {
+          "lanLeft": {
+            "maxOverH": 0.0,
+            "maxPx": 0.0,
+            "n": 96,
+            "p95OverH": 0.0,
+            "p95Px": 0.0,
+            "worstFrame": 0
+          },
+          "lanRight": {
+            "maxOverH": 0.0,
+            "maxPx": 0.0,
+            "n": 96,
+            "p95OverH": 0.0,
+            "p95Px": 0.0,
+            "worstFrame": 0
+          },
+          "minhLeft": {
+            "maxOverH": 0.002,
+            "maxPx": 0.504,
+            "n": 96,
+            "p95OverH": 0.001,
+            "p95Px": 0.359,
+            "worstFrame": 60
+          },
+          "minhRight": {
+            "maxOverH": 0.002,
+            "maxPx": 0.504,
+            "n": 96,
+            "p95OverH": 0.001,
+            "p95Px": 0.359,
+            "worstFrame": 60
+          }
+        },
+        "gripError_touchToCut": {
+          "maxOverH": 0.003,
+          "maxPx": 1.112,
+          "n": 4,
+          "p95OverH": 0.003,
+          "p95Px": 1.112,
+          "worstFrame": 38
+        },
+        "gripError_touchToRelease": {
+          "maxOverH": 0.003,
+          "maxPx": 1.112,
+          "n": 12,
+          "p95OverH": 0.003,
+          "p95Px": 1.112,
+          "worstFrame": 38
+        },
+        "handGapAtFrames": {
+          "30": 36.19,
+          "34": 6.2,
+          "36": 0.592,
+          "39": 1.112,
+          "40": 0.703,
+          "47": 0.452,
+          "48": 0.325,
+          "52": 23.071,
+          "56": 44.852,
+          "60": 61.246,
+          "74": 92.967
+        },
+        "popAtCut": {
+          "frames": [
+            39,
+            40
+          ],
+          "lan": {
+            "armLengthPct": 0.0,
+            "headPx": 0.664,
+            "heightPct": -0.434,
+            "leftHandPx": 1.394,
+            "legLengthPct": 0.0,
+            "rightHandPx": 1.13,
+            "rootPx": 0.0
+          },
+          "minh": {
+            "armLengthPct": 0.0,
+            "headPx": 1.176,
+            "heightPct": 0.698,
+            "leftHandPx": 0.253,
+            "legLengthPct": 0.0,
+            "rightHandPx": 0.297,
+            "rootPx": 0.0
+          }
+        },
+        "unit": "px sân khấu (nhân zoom camera để ra px trên ảnh)"
+      },
+      "intent": "Thêm một góc máy cao nhìn xuống trên cùng hành động; chuyển động và tiếp xúc giữ nguyên.",
+      "movedPoints": [],
+      "name": "them-goc-cao",
+      "pixelDiff": {
+        "comparedAt": "960×540",
+        "frames": "40–95",
+        "framesChanged": 56,
+        "meanChangedShareOverChangedFrames": 0.228,
+        "unionBBox1080p": {
+          "shareOfFrame": 0.637,
+          "x0": 0,
+          "x1": 1298,
+          "y0": 0,
+          "y1": 1018
+        },
+        "worstFrame": 65,
+        "worstFrameChangedShare": 0.236
+      },
+      "sheet": "docs/nghiem-thu/baseline-A/A_sua3_them-goc-cao.png",
+      "sheetFrames": [
+        36,
+        39,
+        40,
+        47,
+        48,
+        56,
+        74,
+        95
+      ],
+      "verdict": "KHÔNG LÀM ĐƯỢC: chỉ đổi khung 2D (rộng hơn, nhích lên, nghiêng 3°), không có phối cảnh nhìn xuống"
+    },
+    {
+      "commands": {
+        "commands": 1,
+        "params": 2,
+        "payloadBytes": 5083,
+        "perPhase": [
+          {
+            "commands": 1,
+            "params": 2,
+            "payloadBytes": 5083,
+            "phase": "sua-4"
+          }
+        ],
+        "perTool": [
+          {
+            "count": 1,
+            "tool": "set_project"
+          }
+        ]
+      },
+      "geometryAfter": {
+        "H": {
+          "lanPx": 330.096,
+          "minhPx": 363.944,
+          "threshold0_003H": 0.99,
+          "threshold0_005H": 1.65,
+          "usedPx": 330.096
+        },
+        "armLengthDriftPct": {
+          "lan": 0.0,
+          "minh": 0.0
+        },
+        "boxStepAtCut": 1.409,
+        "boxStepPerFrame": {
+          "maxOverH": 0.122,
+          "maxPx": 40.274,
+          "n": 95,
+          "p95OverH": 0.051,
+          "p95Px": 16.901,
+          "worstFrame": 60
+        },
+        "cameraZoom": 2.3,
+        "firstFrameHandsWithin0_005H": 36,
+        "footSlip": {
+          "lanLeft": {
+            "maxOverH": 0.0,
+            "maxPx": 0.0,
+            "n": 96,
+            "p95OverH": 0.0,
+            "p95Px": 0.0,
+            "worstFrame": 0
+          },
+          "lanRight": {
+            "maxOverH": 0.0,
+            "maxPx": 0.0,
+            "n": 96,
+            "p95OverH": 0.0,
+            "p95Px": 0.0,
+            "worstFrame": 0
+          },
+          "minhLeft": {
+            "maxOverH": 0.002,
+            "maxPx": 0.504,
+            "n": 96,
+            "p95OverH": 0.001,
+            "p95Px": 0.359,
+            "worstFrame": 60
+          },
+          "minhRight": {
+            "maxOverH": 0.002,
+            "maxPx": 0.504,
+            "n": 96,
+            "p95OverH": 0.001,
+            "p95Px": 0.359,
+            "worstFrame": 60
+          }
+        },
+        "gripError_touchToCut": {
+          "maxOverH": 0.003,
+          "maxPx": 1.112,
+          "n": 4,
+          "p95OverH": 0.003,
+          "p95Px": 1.112,
+          "worstFrame": 38
+        },
+        "gripError_touchToRelease": {
+          "maxOverH": 0.003,
+          "maxPx": 1.112,
+          "n": 12,
+          "p95OverH": 0.003,
+          "p95Px": 1.112,
+          "worstFrame": 38
+        },
+        "handGapAtFrames": {
+          "30": 36.19,
+          "34": 6.2,
+          "36": 0.592,
+          "39": 1.112,
+          "40": 0.703,
+          "47": 0.452,
+          "48": 0.325,
+          "52": 23.071,
+          "56": 44.852,
+          "60": 61.246,
+          "74": 92.967
+        },
+        "popAtCut": {
+          "frames": [
+            39,
+            40
+          ],
+          "lan": {
+            "armLengthPct": 0.0,
+            "headPx": 0.664,
+            "heightPct": -0.434,
+            "leftHandPx": 1.394,
+            "legLengthPct": 0.0,
+            "rightHandPx": 1.13,
+            "rootPx": 0.0
+          },
+          "minh": {
+            "armLengthPct": 0.0,
+            "headPx": 1.176,
+            "heightPct": 0.698,
+            "leftHandPx": 0.253,
+            "legLengthPct": 0.0,
+            "rightHandPx": 0.297,
+            "rootPx": 0.0
+          }
+        },
+        "unit": "px sân khấu (nhân zoom camera để ra px trên ảnh)"
+      },
+      "intent": "Chỉ hai tay áo của Minh đổi màu; thân áo, Lan, hộp và chuyển động giữ nguyên.",
+      "movedPoints": [],
+      "name": "doi-rieng-tay-ao",
+      "pixelDiff": {
+        "comparedAt": "960×540",
+        "frames": "0–95",
+        "framesChanged": 96,
+        "meanChangedShareOverChangedFrames": 0.028,
+        "unionBBox1080p": {
+          "shareOfFrame": 0.061,
+          "x0": 1000,
+          "x1": 1324,
+          "y0": 386,
+          "y1": 776
+        },
+        "worstFrame": 34,
+        "worstFrameChangedShare": 0.029
+      },
+      "sheet": "docs/nghiem-thu/baseline-A/A_sua4_doi-rieng-tay-ao.png",
+      "sheetFrames": [
+        0,
+        36,
+        40,
+        47,
+        48,
+        56,
+        74,
+        95
+      ],
+      "verdict": "KHÔNG LÀM ĐƯỢC: không có lớp tay áo; gần nhất là đổi cả áo (`top`) bằng set_project"
+    }
+  ],
+  "engine": "v5 2D (studio-core Command + studio-renderer), phong cách animatic_ink",
+  "fps": 24,
+  "frames": 96,
+  "geometry": {
+    "H": {
+      "lanPx": 330.096,
+      "minhPx": 363.944,
+      "threshold0_003H": 0.99,
+      "threshold0_005H": 1.65,
+      "usedPx": 330.096
+    },
+    "armLengthDriftPct": {
+      "lan": 0.0,
+      "minh": 0.0
+    },
+    "boxStepAtCut": 1.409,
+    "boxStepPerFrame": {
+      "maxOverH": 0.122,
+      "maxPx": 40.274,
+      "n": 95,
+      "p95OverH": 0.051,
+      "p95Px": 16.901,
+      "worstFrame": 60
+    },
+    "cameraZoom": 2.3,
+    "firstFrameHandsWithin0_005H": 36,
+    "footSlip": {
+      "lanLeft": {
+        "maxOverH": 0.0,
+        "maxPx": 0.0,
+        "n": 96,
+        "p95OverH": 0.0,
+        "p95Px": 0.0,
+        "worstFrame": 0
+      },
+      "lanRight": {
+        "maxOverH": 0.0,
+        "maxPx": 0.0,
+        "n": 96,
+        "p95OverH": 0.0,
+        "p95Px": 0.0,
+        "worstFrame": 0
+      },
+      "minhLeft": {
+        "maxOverH": 0.002,
+        "maxPx": 0.504,
+        "n": 96,
+        "p95OverH": 0.001,
+        "p95Px": 0.359,
+        "worstFrame": 60
+      },
+      "minhRight": {
+        "maxOverH": 0.002,
+        "maxPx": 0.504,
+        "n": 96,
+        "p95OverH": 0.001,
+        "p95Px": 0.359,
+        "worstFrame": 60
+      }
+    },
+    "gripError_touchToCut": {
+      "maxOverH": 0.003,
+      "maxPx": 1.112,
+      "n": 4,
+      "p95OverH": 0.003,
+      "p95Px": 1.112,
+      "worstFrame": 38
+    },
+    "gripError_touchToRelease": {
+      "maxOverH": 0.003,
+      "maxPx": 1.112,
+      "n": 12,
+      "p95OverH": 0.003,
+      "p95Px": 1.112,
+      "worstFrame": 38
+    },
+    "handGapAtFrames": {
+      "30": 36.19,
+      "34": 6.2,
+      "36": 0.592,
+      "39": 1.112,
+      "40": 0.703,
+      "47": 0.452,
+      "48": 0.325,
+      "52": 23.071,
+      "56": 44.852,
+      "60": 61.246,
+      "74": 92.967
+    },
+    "popAtCut": {
+      "frames": [
+        39,
+        40
+      ],
+      "lan": {
+        "armLengthPct": 0.0,
+        "headPx": 0.664,
+        "heightPct": -0.434,
+        "leftHandPx": 1.394,
+        "legLengthPct": 0.0,
+        "rightHandPx": 1.13,
+        "rootPx": 0.0
+      },
+      "minh": {
+        "armLengthPct": 0.0,
+        "headPx": 1.176,
+        "heightPct": 0.698,
+        "leftHandPx": 0.253,
+        "legLengthPct": 0.0,
+        "rightHandPx": 0.297,
+        "rootPx": 0.0
+      }
+    },
+    "unit": "px sân khấu (nhân zoom camera để ra px trên ảnh)"
+  },
+  "raiseAchieved": {
+    "maxOverH": 0.031,
+    "maxPx": 10.357,
+    "n": 12,
+    "p95OverH": 0.031,
+    "p95Px": 10.357,
+    "worstFrame": 36
+  },
+  "raiseAchievedMinPx": 10.315,
+  "raiseRequestedPx": 10.315,
+  "scene": "Lan trao hộp cho Minh",
+  "size": [
+    1920,
+    1080
+  ],
+  "timeline": {
+    "interactionBlendSeconds": 0.3,
+    "pullFrame": 56,
+    "releaseFrame": 48,
+    "sceneCutAtFrame": 40,
+    "steppedFps": 12,
+    "touchFrame": 36
+  }
+}
