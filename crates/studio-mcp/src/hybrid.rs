@@ -48,6 +48,10 @@ use studio_hybrid::store::{write_atomic, HybridStore, CACHE_DIR, MANIFEST_PATH, 
 use studio_renderer::hybrid as diagram;
 use studio_renderer::hybrid_final as final_render;
 
+/// Lệnh bản vá và revision (M3): `propose-patch`, `diff`, `apply`, `revert`, `revisions`.
+#[path = "hybrid_patch.rs"]
+pub mod patch;
+
 /// Không có lỗi chặn.
 pub const EXIT_OK: i32 = 0;
 /// Dùng sai: cú pháp, tùy chọn lạ, take/shot/khoảng không tồn tại.
@@ -2436,7 +2440,12 @@ pub fn import_drawing(dir: &Path, req: &ImportRequest) -> Res<Outcome> {
 // CLI
 
 /// Các lệnh con.
-pub const OPERATIONS: [&str; 10] = [
+pub const OPERATIONS: [&str; 15] = [
+    "propose-patch",
+    "diff",
+    "apply",
+    "revert",
+    "revisions",
     "help",
     "inspect",
     "validate",
@@ -2451,7 +2460,7 @@ pub const OPERATIONS: [&str; 10] = [
 
 /// Tài liệu trợ giúp (cũng là một tài liệu JSON).
 pub fn help() -> Value {
-    json!({
+    let mut doc = json!({
         "usage": "studio-mcp --project <thư mục .studio> hybrid <lệnh> [tùy chọn]",
         "exitCodes": {"0": "không có lỗi chặn", "1": "dùng sai (cú pháp, take/shot/khoảng không tồn tại)", "2": "có lỗi chặn hoặc INFEASIBLE"},
         "frames": "Số khung của take. --range A:B là [A, B) nửa mở; --frames a,b,c là danh sách.",
@@ -2475,7 +2484,13 @@ pub fn help() -> Value {
             "render": "<dự án>/cache/hybrid/render/<take>@<version>/<cảnh>/<shot|all>/<W>x<H>-<mục đích>/{render.json (studio-hybrid/render@1), plan.json, regions.json, report.json, sheet-light.png, sheet-dark.png, sheet-25.png, frame-NNNN/{final.png, ink.png, alpha.png, region.png, depth.png (xám 16 bit, mm)}}; cache khung ở <dự án>/cache/hybrid/render-cache/<khóa>/",
             "drawing-request": "<dự án>/cache/hybrid/requests/<take>@<version>/<cảnh>/{index.json, plan.json, report.json, requests/<id>/{request.json (hợp đồng drawing-request), request.runtime.json, landmarks.json, frame-NNNN.png}}",
         },
-    })
+    });
+    if let (Some(Value::Object(c)), Value::Object(more)) =
+        (doc.get_mut("commands"), patch::help_commands())
+    {
+        c.extend(more);
+    }
+    doc
 }
 
 struct Args {
@@ -2620,6 +2635,9 @@ fn parse_list(s: &str) -> Res<Vec<i64>> {
 }
 
 fn dispatch(dir: &Path, op: &str, rest: &[String]) -> Res<Outcome> {
+    if let Some(done) = patch::dispatch(dir, op, rest) {
+        return done;
+    }
     match op {
         "help" | "--help" | "-h" => Ok(Outcome {
             exit: EXIT_OK,
