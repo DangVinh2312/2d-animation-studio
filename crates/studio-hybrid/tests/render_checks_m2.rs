@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use studio_hybrid::art::check::{render_results, RenderLedger};
 use studio_hybrid::art::deform::{deform, prepare, Affine2, Prepared};
 use studio_hybrid::art::plan::{plan_view_raw, PlanFrame};
-use studio_hybrid::art::posed::{drawing_of, pose_frame, vector_checks, PosedFrame};
+use studio_hybrid::art::posed::{drawing_of, hand_axis_checks, pose_frame, vector_checks, PosedFrame};
 use studio_hybrid::art::select::{RenderPurpose, SelectOptions};
 use studio_hybrid::fixture::art::ArtFaults;
 use studio_hybrid::fixture::scenes::{ElbowOptions, Proportions};
@@ -280,4 +280,64 @@ fn broken_smooth_join_reports_gap_and_width_jump() {
     let r = s.check(&[0], std::slice::from_ref(&thick));
     assert!(!issues(&r, codes::INK_WIDTH_JUMP).is_empty(), "nhảy bề rộng phải bị bắt");
     assert_eq!(status(&r, checks::INK_CONTINUITY), CheckStatus::Review);
+}
+
+/// Góc cẳng tay–bàn tay trên hình (mốc lưới) so với góc chiếu từ khớp 3D: ca sạch đo được ở cả
+/// hai tỷ lệ và không báo; quay tranh bàn tay 40° quanh cổ tay (cổ tay "gãy" trên hình trong khi
+/// tư thế 3D thẳng) bị `HAND_AXIS_MISMATCH` chặn.
+#[test]
+fn broken_wrist_on_the_image_is_caught_against_the_projected_angle() {
+    for p in [Proportions::ink_tall(), Proportions::chibi()] {
+        let s = setup(&p, &format!("wrist-{}", p.name));
+        let ks: Vec<usize> = (0..s.frames.len()).collect();
+        let mut posed: Vec<PosedFrame> = Vec::new();
+        for k in &ks {
+            let next = s.pose(*k, posed.last());
+            posed.push(next);
+        }
+        let r = s.check(&ks, &posed);
+        assert!(issues(&r, codes::HAND_AXIS_MISMATCH).is_empty(), "{}", p.name);
+        let anchor = r.iter().find(|c| c.name == checks::IMAGE_ANCHOR).unwrap();
+        let m = anchor
+            .metrics
+            .iter()
+            .find(|m| m.name == "wrist.screenDeltaRatio")
+            .expect("đo góc cổ tay trên hình");
+        assert!(m.samples > 0 && m.max <= 1.0, "{} {m:?}", p.name);
+        // Ca cài lỗi: xoay khung bàn tay 40° quanh mốc cổ tay của tranh bàn tay.
+        let k = 2;
+        let mut bad = posed[k].clone();
+        let lib = &s.staged.library;
+        let reg = bad.regions.iter_mut().find(|r| r.region == "hand.R").expect("hand.R");
+        let d = drawing_of(lib, &reg.drawing).expect("tranh");
+        let frame = reg.pose.frames.iter_mut().find(|f| f.bone == "wrist.R").expect("khung bàn tay");
+        let (o, x) = (frame.canvas_o, frame.canvas_x);
+        let y = [o[0] - (x[1] - o[1]), o[1] + (x[0] - o[0])];
+        let (c, sn) = (40f64.to_radians().cos(), 40f64.to_radians().sin());
+        let rot = |q: [f64; 2]| {
+            let v = [q[0] - o[0], q[1] - o[1]];
+            [o[0] + c * v[0] - sn * v[1], o[1] + sn * v[0] + c * v[1]]
+        };
+        let src = [o, x, y];
+        let dst = src.map(|q| frame.affine.apply(rot(q)));
+        frame.affine = Affine2::from_triangles(src, dst).expect("affine");
+        reg.deformed = deform(d, &s.prepared[&reg.drawing], &reg.pose);
+        let mut ledger = RenderLedger::default();
+        hand_axis_checks(lib, &s.staged.take, &s.frames[k], &bad, &mut ledger);
+        let r = render_results(&ledger, s.staged.take.fps);
+        let hits = issues(&r, codes::HAND_AXIS_MISMATCH);
+        assert_eq!(hits.len(), 1, "{} {r:?}", p.name);
+        let i = hits[0];
+        assert_eq!(i.severity, Severity::Block);
+        assert_eq!(i.ids[0], s.staged.take.doc_ref().to_string());
+        assert!(i.ids.iter().any(|x| x == "hand.R") && i.ids.iter().any(|x| x == "wrist.R"));
+        let delta: f64 = i.evidence[0]
+            .split_whitespace()
+            .find_map(|t| t.strip_prefix("deltaDeg="))
+            .and_then(|v| v.parse().ok())
+            .expect("deltaDeg");
+        // Lưới nội suy tuyến tính từng mảnh: góc đo trên mốc lưới gần 40°, không đúng tuyệt đối.
+        assert!((delta - 40.0).abs() < 2.0, "{:?}", i.evidence);
+        assert_eq!(status(&r, checks::IMAGE_ANCHOR), CheckStatus::Failed);
+    }
 }

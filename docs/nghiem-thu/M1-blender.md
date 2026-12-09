@@ -8,11 +8,11 @@ phép chiếu Blender trong 1 px ở 1080p").
 
 | Phép kiểm | Trạng thái | Kết quả |
 |---|---|---|
-| Rust ↔ tham chiếu Python độc lập (mô hình camera Blender), T03 tall | **ĐẠT** | tối đa 4,55·10⁻¹³ px, p95 4,55·10⁻¹³ px, 1062 mốc×góc nhìn |
-| Rust ↔ tham chiếu Python độc lập, T03 chibi | **ĐẠT** | tối đa 1,16·10⁻¹² px, p95 9,87·10⁻¹³ px, 1062 mốc×góc nhìn |
+| Rust ↔ tham chiếu Python độc lập (mô hình camera Blender), T03 tall | **ĐẠT** | tối đa 4,55·10⁻¹³ px, p95 3,98·10⁻¹³ px, 1098 mốc×góc nhìn (tạo lại 2026-12-09, xem dưới) |
+| Rust ↔ tham chiếu Python độc lập, T03 chibi | **ĐẠT** | tối đa 1,16·10⁻¹² px, p95 9,37·10⁻¹³ px, 1098 mốc×góc nhìn |
 | Ca sai (đổi Y/Z, lật X, lệch một khung, sai thứ tự quaternion) bị bắt | **ĐẠT** | xem bảng dưới |
-| **Blender thật** T03 tall (`build_stage.py` + `compare.py`) | **ĐẠT** | Blender 4.2.23 LTS: tối đa 1,079·10⁻³ px, p95 1,000·10⁻³ px, 1062 mốc×góc nhìn, 0 trượt; tệ nhất `minh/bone/elbow.R` khung 0 `s02.camera` |
-| **Blender thật** T03 chibi | **ĐẠT** | tối đa 1,404·10⁻³ px, p95 1,370·10⁻³ px, 1062 mốc×góc nhìn, 0 trượt; tệ nhất `box/corner/6` khung 0 `s02.camera` |
+| **Blender thật** T03 tall (`build_stage.py` + `compare.py`) | **ĐẠT** | Blender 4.2.23 LTS: tối đa 1,079·10⁻³ px, p95 0,997·10⁻³ px, 1098 mốc×góc nhìn, 0 trượt; tệ nhất `minh/bone/elbow.R` khung 0 `s02.camera` |
+| **Blender thật** T03 chibi | **ĐẠT** | tối đa 1,434·10⁻³ px, p95 1,372·10⁻³ px, 1098 mốc×góc nhìn, 0 trượt; tệ nhất `box/socket/left` khung 36 `s02.camera` |
 | Ca cài lỗi qua Blender thật (đổi Y/Z, lật X, thứ tự quaternion, lệch một khung) | **ĐẠT** (cả 4 bị bắt) | xem mục "Lần chạy Blender thật" |
 | Duyệt ảnh render của Blender bằng mắt người | **NOT_RUN** | ảnh đã có; mô hình đã xem sơ bộ 2 ảnh, chưa có người duyệt |
 
@@ -139,7 +139,37 @@ NOT_RUN:
 - Duyệt ảnh render bằng mắt người.
 - `cargo fmt`, `cargo clippy` (chưa cài).
 
-## Lần chạy Blender thật — 2026-12-09
+## Tạo lại fixture — 2026-12-09 (sửa cổ tay T03)
+
+**Lý do:** dữ liệu nắm cũ của T03 ép bàn tay chĩa thẳng xuống (−Z thế giới) nên cổ tay gập 95–116°
+(vượt biên độ giải phẫu). Sửa: rig có giới hạn cổ tay (`JointLimit::Swing`) và cẳng tay
+(`JointLimit::Twist`), bộ giải `studio-hybrid/solve@3` dồn xoắn vào cẳng tay và báo
+`IK_ORIENTATION_LIMIT` thay vì bẻ cổ tay; T03 đặt lòng tay áp mặt trước hộp (socket mới
+`front.left`/`front.right`, ngón theo hướng cẳng tay, ngón cái lên), hai bàn tay lệch độ cao
+±nửa bề rộng bàn tay ở tỷ lệ cao (chibi không lệch), tâm hộp dời `(0; hw + 0,01; hand·z̄)`. Lịch nắm
+[36, 48), cú cắt và mọi ngưỡng M1 giữ nguyên. Vì vị trí khớp và socket đổi (thêm 2 socket hộp:
+1062 → 1098 mốc×góc nhìn), `t03-{tall,chibi}.{landmarks,reference}.json` được tạo lại theo README và
+chạy lại `tools/blender/check_projection.sh` với Blender thật:
+
+| Ca | compare.py | maxPx | p95Px | Mốc trượt / tổng | Tệ nhất |
+|---|---|---:|---:|---:|---|
+| T03 tall ↔ tham chiếu Python | **ĐẠT** | 4,55·10⁻¹³ | 3,98·10⁻¹³ | 0 / 1098 | `lan/bone/ankle.R` khung 0 `s01` |
+| T03 chibi ↔ tham chiếu Python | **ĐẠT** | 1,16·10⁻¹² | 9,37·10⁻¹³ | 0 / 1098 | `minh/bone/hips` khung 0 `s02` |
+| T03 tall ↔ Blender 4.2.23 | **ĐẠT** | 0,00108 | 0,00100 | 0 / 1098 | `minh/bone/elbow.R` khung 0 `s02` |
+| T03 chibi ↔ Blender 4.2.23 | **ĐẠT** | 0,00143 | 0,00137 | 0 / 1098 | `box/socket/left` khung 36 `s02` |
+| Lỗi cài: đổi Y↔Z | **TRƯỢT** — đúng | 1780 | 1570 | 1098 / 1098 | `minh/bone/shoulder.L` khung 0 `s02` |
+| Lỗi cài: lật X | **TRƯỢT** — đúng | 1643 | 1504 | 1090 / 1098 | `lan/bone/elbow.R` khung 74 `s02` |
+| Lỗi cài: quaternion wxyz | **TRƯỢT** — đúng | 47311 | 15427 | 1098 / 1098 | `minh/socket/heel.L` khung 0 `q34` |
+| Lỗi cài: lệch một khung | **TRƯỢT** — đúng | 3,11 | 0,18 | 6 / 1098 | `lan/bone/elbow.R` khung 47 `s02` |
+
+Kết luận `check_projection.sh`: "test result: ok. đối chiếu Blender đạt, 4/4 ca cài lỗi bị bắt". Các tệp
+`docs/nghiem-thu/M1-blender/t03-*-compare.json`, `fault-*-compare.json` và 6 ảnh render đã thay bằng
+lần chạy này. Mô hình đã xem `t03-tall-s01.camera-frame-0047.png`: bàn tay nối tiếp cẳng tay, hai tay
+lệch độ cao trên mặt trước hộp (mô hình xem, chưa có người duyệt). Bảng "Lần chạy Blender thật" bên
+dưới là số của lần chạy đầu (dữ liệu nắm cũ, 1062 mốc×góc nhìn), giữ lại làm lịch sử. T01 không đổi
+(không có giới hạn nào bị vượt, cổ tay 0°), không tạo lại.
+
+## Lần chạy Blender thật — 2026-12-09 (dữ liệu nắm cũ)
 
 Máy: macOS 26.6.2 x86_64. Lệnh đúng như mục "Cách chạy" (với `B=/Applications/Blender.app/Contents/MacOS/Blender`),
 đầu ra ở `target/blender/t03-{tall,chibi}/` (ảnh 18 khung × mỗi tỷ lệ, `stage.blend`,

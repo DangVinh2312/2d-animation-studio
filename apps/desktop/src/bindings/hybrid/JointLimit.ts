@@ -4,4 +4,4 @@ import type { Vec3 } from "./Vec3";
 /**
  * Giới hạn khớp.
  */
-export type JointLimit = { "kind": "hinge", joint: string, axis: Vec3, rangeDeg: [number, number], } | { "kind": "ball", joint: string, swingDeg: number, twistDeg: [number, number], };
+export type JointLimit = { "kind": "hinge", joint: string, axis: Vec3, rangeDeg: [number, number], } | { "kind": "ball", joint: string, swingDeg: number, twistDeg: [number, number], } | { "kind": "swing", joint: string, twistAxis: Vec3, flexAxis: Vec3, devAxis: Vec3, flexDeg: [number, number], devDeg: [number, number], twistDeg: [number, number], } | { "kind": "twist", joint: string, axis: Vec3, rangeDeg: [number, number], };

@@ -1,23 +1,23 @@
 {
- "compared": 1062,
+ "compared": 1098,
  "failures": 0,
- "maxPx": 0.0014043989458074324,
+ "maxPx": 0.0014337448647867906,
  "missing": 0,
  "missingViews": [],
- "p95Px": 0.0013704771448687471,
+ "p95Px": 0.0013719319432183164,
  "passed": true,
  "perView": [
   {
    "camera": "s01.camera",
    "frame": 0,
-   "maxPx": 0.000659825757577669,
+   "maxPx": 0.0006620386104281749,
    "missing": 0,
    "version": 1
   },
   {
    "camera": "s02.camera",
    "frame": 0,
-   "maxPx": 0.0014043989458074324,
+   "maxPx": 0.0014221592012493953,
    "missing": 0,
    "version": 1
   },
@@ -31,14 +31,14 @@
   {
    "camera": "s01.camera",
    "frame": 36,
-   "maxPx": 0.0006376473560402105,
+   "maxPx": 0.0006532869131574248,
    "missing": 0,
    "version": 1
   },
   {
    "camera": "s02.camera",
    "frame": 36,
-   "maxPx": 0.0013903013943461994,
+   "maxPx": 0.0014337448647867906,
    "missing": 0,
    "version": 1
   },
@@ -52,14 +52,14 @@
   {
    "camera": "s01.camera",
    "frame": 47,
-   "maxPx": 0.0006376473560402105,
+   "maxPx": 0.0006532869131574248,
    "missing": 0,
    "version": 1
   },
   {
    "camera": "s02.camera",
    "frame": 47,
-   "maxPx": 0.0013903013943461994,
+   "maxPx": 0.0014337448647867906,
    "missing": 0,
    "version": 1
   },
@@ -94,7 +94,7 @@
   {
    "camera": "s01.camera",
    "frame": 74,
-   "maxPx": 0.0006480099141465953,
+   "maxPx": 0.0006502291057948872,
    "missing": 0,
    "version": 1
   },
@@ -115,7 +115,7 @@
   {
    "camera": "s01.camera",
    "frame": 95,
-   "maxPx": 0.0006480099141465953,
+   "maxPx": 0.0006502291057948872,
    "missing": 0,
    "version": 1
   },
@@ -140,8 +140,8 @@
  "thresholdPx": 1.0,
  "worst": {
   "camera": "s02.camera",
-  "frame": 0,
-  "landmark": "box/corner/6",
-  "px": 0.0014043989458074324
+  "frame": 36,
+  "landmark": "box/socket/left",
+  "px": 0.0014337448647867906
  }
 }

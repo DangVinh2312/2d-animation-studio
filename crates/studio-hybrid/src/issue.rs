@@ -125,6 +125,9 @@ pub mod codes {
     pub const IK_POLE_DEGENERATE: &str = "IK_POLE_DEGENERATE";
     /// Khớp giữa đang ở nhánh ngược pole để giữ liên tục, chờ mốc cho phép đổi nhánh.
     pub const IK_BRANCH_HELD: &str = "IK_BRANCH_HELD";
+    /// Hướng đích của đầu mút bắt cổ tay (hoặc cẳng tay) vượt giới hạn khớp khai báo; bộ giải
+    /// vẫn đạt vị trí và hướng đích (không kẹp) nên lời giải là INFEASIBLE.
+    pub const IK_ORIENTATION_LIMIT: &str = "IK_ORIENTATION_LIMIT";
     // Phép kiểm hình học của lời giải take (`solve::check`)
     /// Chiều dài một đoạn xương trong lời giải take lệch quá 0,5 % so với rig.
     pub const BONE_STRETCH: &str = "BONE_STRETCH";
@@ -132,6 +135,8 @@ pub mod codes {
     pub const BEND_FLIP: &str = "BEND_FLIP";
     /// Góc gập đo được của khớp giữa (kể cả chi chạy FK) nằm ngoài miền `flexDeg` của rig.
     pub const FLEX_OUT_OF_RANGE: &str = "FLEX_OUT_OF_RANGE";
+    /// Góc khớp đo trên lời giải (gập, lệch, xoắn) vượt giới hạn giải phẫu khai báo trong rig.
+    pub const JOINT_LIMIT_EXCEEDED: &str = "JOINT_LIMIT_EXCEEDED";
     /// Mốc chân trụ trôi khỏi vị trí ở đầu pha quá dung sai (gồm cả trượt chậm tích lũy).
     pub const FOOT_SLIDE: &str = "FOOT_SLIDE";
     /// Khoảng chân trụ khai báo cho một bàn chân trong khi bàn chân bên kia mới đứng ở mốc đó.
@@ -266,6 +271,12 @@ pub mod codes {
     pub const LAYER_ORDER_DEPTH_CONFLICT: &str = "LAYER_ORDER_DEPTH_CONFLICT";
     /// Mốc nắm trên hình cuối lệch đích chiếu quá `max(1 px, 0,003h)`.
     pub const IMAGE_ANCHOR_ERROR: &str = "IMAGE_ANCHOR_ERROR";
+    /// Góc cẳng tay–bàn tay trên hình cuối (mốc tranh tay và tranh bàn tay sau biến dạng) lệch góc
+    /// tương ứng chiếu từ các khớp 3D quá ngưỡng suy từ dung sai mốc.
+    pub const HAND_AXIS_MISMATCH: &str = "HAND_AXIS_MISMATCH";
+    /// Mép mảng tô trên hình cuối (biên mã vùng với nền hoặc với bề mặt khác) chạy một đoạn dài
+    /// quá `0,5w` mà không có mực nào trong `max(1,5 px; 0,25w)` (màu tràn ra ngoài nét, biên hở).
+    pub const FILL_EDGE_UNINKED: &str = "FILL_EDGE_UNINKED";
     /// Viền sáng ở mép alpha khi ghép trên nền tối.
     pub const ALPHA_FRINGE: &str = "ALPHA_FRINGE";
     /// Nét mảnh hơn 0,5 px khi xem ở cỡ 25% (ghi chú).
@@ -380,9 +391,11 @@ pub mod codes {
         IK_JOINT_LIMIT,
         IK_POLE_DEGENERATE,
         IK_BRANCH_HELD,
+        IK_ORIENTATION_LIMIT,
         BONE_STRETCH,
         BEND_FLIP,
         FLEX_OUT_OF_RANGE,
+        JOINT_LIMIT_EXCEEDED,
         FOOT_SLIDE,
         SUPPORT_WRONG_FOOT,
         AUTHORED_FOOT_DRIFT,
@@ -446,6 +459,8 @@ pub mod codes {
         INK_BOIL,
         LAYER_ORDER_DEPTH_CONFLICT,
         IMAGE_ANCHOR_ERROR,
+        HAND_AXIS_MISMATCH,
+        FILL_EDGE_UNINKED,
         ALPHA_FRINGE,
         INK_TOO_THIN,
         CORRECTIVE_NOT_APPROVED,

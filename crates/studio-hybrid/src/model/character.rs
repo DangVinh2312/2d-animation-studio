@@ -61,13 +61,39 @@ tagged!(
             swing_deg: f64,
             twist_deg: [f64; 2],
         },
+        /// Khớp lắc hai trục có miền riêng từng phía (cổ tay). Phép xoay cục bộ của khớp (so với
+        /// tư thế nghỉ) được tách `lắc ∘ xoắn`: xoắn quanh `twistAxis` (trục xương, hệ cục bộ)
+        /// trước, rồi lắc quanh trục vuông góc. Vector quay của phần lắc chiếu lên `flexAxis` là
+        /// góc gập (dương = gập về phía lòng bàn tay, âm = duỗi), chiếu lên `devAxis` là góc lệch
+        /// (dương = lệch về phía ngón cái/quay, âm = lệch trụ). Ba trục đơn vị, đôi một vuông góc.
+        /// Miền lắc là elip theo góc phần tư: `(gập/F)² + (lệch/D)² ≤ 1` với `F`, `D` là cận của
+        /// phía đang xét.
+        Swing {
+            joint: String,
+            twist_axis: Vec3,
+            flex_axis: Vec3,
+            dev_axis: Vec3,
+            flex_deg: [f64; 2],
+            dev_deg: [f64; 2],
+            twist_deg: [f64; 2],
+        },
+        /// Miền xoắn quanh trục `axis` (hệ cục bộ của khớp) của phép xoay cục bộ, ví dụ sấp/ngửa
+        /// cẳng tay đo ở khuỷu quanh trục cẳng tay. Phần lắc (bản lề) do giới hạn khác lo.
+        Twist {
+            joint: String,
+            axis: Vec3,
+            range_deg: [f64; 2],
+        },
     }
 );
 
 impl JointLimit {
     pub fn joint(&self) -> &str {
         match self {
-            JointLimit::Hinge { joint, .. } | JointLimit::Ball { joint, .. } => joint,
+            JointLimit::Hinge { joint, .. }
+            | JointLimit::Ball { joint, .. }
+            | JointLimit::Swing { joint, .. }
+            | JointLimit::Twist { joint, .. } => joint,
         }
     }
 }

@@ -1,10 +1,10 @@
 {
- "compared": 1062,
- "failures": 1062,
+ "compared": 1098,
+ "failures": 1098,
  "maxPx": 1780.3648050057384,
  "missing": 0,
  "missingViews": [],
- "p95Px": 1544.7283442246414,
+ "p95Px": 1570.034494825959,
  "passed": false,
  "perView": [
   {

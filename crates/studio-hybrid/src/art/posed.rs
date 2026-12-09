@@ -593,4 +593,143 @@ pub fn vector_checks(
             }
         }
     }
+
+    hand_axis_checks(lib, take, frame, posed, ledger);
+}
+
+/// Hệ số tối thiểu của độ dài bàn tay trên hình so với dung sai mốc để góc cổ tay đo được: bàn tay
+/// nhìn gần dọc trục thì góc trên hình không xác định.
+pub const HAND_AXIS_MIN_LENGTH_TOL: f64 = 8.0;
+
+/// Góc cẳng tay–bàn tay trên hình cuối so với góc chiếu từ khớp 3D.
+///
+/// Với mỗi tay (chi `arm_*` của rig) có cả tranh tay (khung từ khớp giữa tới đầu mút) và tranh
+/// bàn tay (khung gốc ở đầu mút) trong khung: `θ_img` là góc có dấu giữa (cổ tay − khuỷu) lấy từ
+/// mốc tranh tay đã biến dạng và (trục bàn tay − cổ tay) lấy từ mốc tranh bàn tay đã biến dạng;
+/// `θ_proj` là góc tương ứng giữa ảnh chiếu của chính các khớp/socket đó. Ngưỡng suy từ dung sai
+/// mốc: `2·atan(tol / L)` với `L` là độ dài bàn tay chiếu trên hình; bàn tay ngắn hơn
+/// `8·tol` (nhìn dọc trục) không đo. Lệch quá ngưỡng là `HAND_AXIS_MISMATCH` (chặn): tranh bàn tay
+/// (hình bù, khung xương, lật gương) không theo hướng bàn tay 3D. Góc chiếu `wrist.screenDeg`
+/// được ghi để người xem đối chiếu với góc cổ tay 3D của lời giải.
+pub fn hand_axis_checks(
+    lib: &Library,
+    take: &Take,
+    frame: &ShotFrame,
+    posed: &PosedFrame,
+    ledger: &mut RenderLedger,
+) {
+    use crate::model::LimbChain;
+    let take_id = take.doc_ref().to_string();
+    let f = frame.frame;
+    let signed = |a: P2, b: P2| -> f64 {
+        (a[0] * b[1] - a[1] * b[0]).atan2(a[0] * b[0] + a[1] * b[1]).to_degrees()
+    };
+    let wrap = |d: f64| -> f64 {
+        let mut d = d % 360.0;
+        if d > 180.0 {
+            d -= 360.0;
+        } else if d <= -180.0 {
+            d += 360.0;
+        }
+        d
+    };
+    let sub = |a: P2, b: P2| [a[0] - b[0], a[1] - b[1]];
+    for actor in &take.actors {
+        let Some(c) = lib.character_of(take, &actor.id) else {
+            continue;
+        };
+        let Some(a) = frame.actor(&actor.id) else {
+            continue;
+        };
+        for limb in c
+            .limbs
+            .iter()
+            .filter(|l| matches!(l.chain, LimbChain::ArmLeft | LimbChain::ArmRight))
+        {
+            let (mid, end) = (&limb.joints[1], &limb.joints[2]);
+            let bone_of = |d: &Drawing, id: &str| d.landmark(id).and_then(|l| l.bone.clone());
+            // (vùng, tranh, mốc gốc, mốc trục) của tranh tay và tranh bàn tay.
+            let mut arm = None;
+            let mut hand = None;
+            for r in posed.regions.iter().filter(|r| r.entity == actor.id) {
+                let Some(d) = drawing_of(lib, &r.drawing) else {
+                    continue;
+                };
+                for fr in &d.frames {
+                    let (o, x) = (bone_of(d, &fr.origin), bone_of(d, &fr.axis));
+                    if o.as_deref() == Some(mid.as_str()) && x.as_deref() == Some(end.as_str()) {
+                        arm.get_or_insert((r, d, fr.origin.clone(), fr.axis.clone()));
+                    } else if o.as_deref() == Some(end.as_str()) {
+                        hand.get_or_insert((r, d, fr.origin.clone(), fr.axis.clone()));
+                    }
+                }
+            }
+            let (Some((ra, da, ea, wa)), Some((rh, dh, wh, gh))) = (arm, hand) else {
+                continue;
+            };
+            let deformed = |r: &PosedRegion, id: &str| {
+                r.deformed
+                    .mesh_landmarks
+                    .get(id)
+                    .or_else(|| r.deformed.landmarks.get(id))
+                    .copied()
+            };
+            let projected = |d: &Drawing, id: &str| {
+                d.landmark(id)
+                    .and_then(|l| super::deform::image_point(frame, &actor.id, l))
+                    .map(|p| p.0)
+            };
+            let (Some(e_img), Some(w_img), Some(w2_img), Some(g_img)) = (
+                deformed(ra, &ea),
+                deformed(ra, &wa),
+                deformed(rh, &wh),
+                deformed(rh, &gh),
+            ) else {
+                continue;
+            };
+            let (Some(e_p), Some(w_p), Some(g_p)) =
+                (projected(da, &ea), projected(da, &wa), projected(dh, &gh))
+            else {
+                continue;
+            };
+            let tol = a.tolerance_px;
+            let hand_px = super::curve::dist(g_p, w_p);
+            let fore_px = super::curve::dist(w_p, e_p);
+            if !(hand_px >= HAND_AXIS_MIN_LENGTH_TOL * tol && fore_px >= HAND_AXIS_MIN_LENGTH_TOL * tol) {
+                ledger.note(
+                    checks::IMAGE_ANCHOR,
+                    format!(
+                        "khung {f}: {}.{end} nhìn gần dọc trục (bàn tay {hand_px:.2} px, cẳng tay {fore_px:.2} px < {}·{tol:.2}); không đo góc cổ tay trên hình",
+                        actor.id, HAND_AXIS_MIN_LENGTH_TOL
+                    ),
+                );
+                continue;
+            }
+            let img = signed(sub(w_img, e_img), sub(g_img, w2_img));
+            let proj = signed(sub(w_p, e_p), sub(g_p, w_p));
+            let delta = wrap(img - proj).abs();
+            let limit = 2.0 * (tol / hand_px).atan().to_degrees();
+            ledger.examine(checks::IMAGE_ANCHOR, 1);
+            ledger.sample(checks::IMAGE_ANCHOR, "wrist.screenDeg", "deg", None, f, proj.abs());
+            ledger.sample(checks::IMAGE_ANCHOR, "wrist.screenDeltaRatio", "tol", Some(1.0), f, delta / limit.max(1e-9));
+            if !(delta <= limit) {
+                let issue = Issue::block(
+                    codes::HAND_AXIS_MISMATCH,
+                    "Góc cẳng tay–bàn tay trên hình cuối lệch góc chiếu từ khớp 3D",
+                )
+                .ids([
+                    take_id.clone(),
+                    posed.shot.clone(),
+                    actor.id.clone(),
+                    rh.region.clone(),
+                    rh.drawing.clone(),
+                    end.clone(),
+                ])
+                .evidence(format!(
+                    "imageDeg={img:.2} projectedDeg={proj:.2} deltaDeg={delta:.2} limitDeg={limit:.2} handPx={hand_px:.2} tol={tol:.3}"
+                ));
+                ledger.finding(checks::IMAGE_ANCHOR, f, delta, issue);
+            }
+        }
+    }
 }

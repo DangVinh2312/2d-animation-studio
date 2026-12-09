@@ -1350,8 +1350,9 @@ pub struct RenderRequest {
 pub const RENDER_SCHEMA: &str = "studio-hybrid/render@1";
 
 /// Phiên bản logic đo của bộ dựng (đi vào khóa cache cùng `FINAL_RENDER_VERSION`): tăng mỗi khi
-/// phép đo trên điểm ảnh đổi, để sự kiện cũ trong cache không che phát hiện mới.
-pub const RENDER_CHECK_LOGIC: &str = "render-checks@2";
+/// phép đo trên điểm ảnh đổi, để sự kiện cũ trong cache không che phát hiện mới. `@3`: thêm
+/// `FILL_EDGE_UNINKED` (mép tô không nét) và `HAND_AXIS_MISMATCH` (góc cổ tay trên hình).
+pub const RENDER_CHECK_LOGIC: &str = "render-checks@3";
 
 /// Khóa cache của một khung: digest của phiên bản bộ dựng + logic đo, khung đã chiếu, kế hoạch
 /// khung, hướng của các khung xương suy biến đã dùng (phụ thuộc cả chuỗi khung trước trong shot),

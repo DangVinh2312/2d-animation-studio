@@ -36,6 +36,15 @@ pub const BOX_HALF_WIDTH: f64 = 32.0 * 0.30 / 94.0;
 /// Nửa chiều cao hộp (mét), `19` đơn vị sơ đồ của bố cục người cao.
 pub const BOX_HALF_HEIGHT: f64 = 19.0 * 0.30 / 94.0;
 
+/// Miền gập/duỗi cổ tay (độ): duỗi 70°, gập 80° (biên độ giải phẫu thường gặp).
+pub const WRIST_FLEX_DEG: [f64; 2] = [-70.0, 80.0];
+/// Miền lệch cổ tay (độ): lệch trụ 35°, lệch quay 20°.
+pub const WRIST_DEV_DEG: [f64; 2] = [-35.0, 20.0];
+/// Cổ tay gần như không xoắn được; xoắn thuộc về cẳng tay.
+pub const WRIST_TWIST_DEG: [f64; 2] = [-5.0, 5.0];
+/// Sấp/ngửa cẳng tay quanh tư thế trung tính (độ).
+pub const FOREARM_TWIST_DEG: [f64; 2] = [-85.0, 85.0];
+
 /// Tỷ lệ cơ thể của rig dựng cảnh. Mọi số đo theo mét, trong hệ nhân vật ở tư thế nghỉ.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Proportions {
@@ -238,6 +247,25 @@ pub fn biped(id: &str, p: &Proportions, handedness: BodySide) -> Character {
             axis: -Vec3::X,
             range_deg: [0.0, 150.0],
         });
+        // Sấp/ngửa cẳng tay đo ở khuỷu quanh trục cẳng tay, quanh tư thế trung tính (ngón cái ra
+        // trước khi tay buông).
+        joint_limits.push(JointLimit::Twist {
+            joint: s(side, "elbow"),
+            axis: -Vec3::Z,
+            range_deg: FOREARM_TWIST_DEG,
+        });
+        // Cổ tay: trục bàn tay −Z cục bộ, ngón cái +Y, lòng bàn tay hướng vào thân (−X·bên). Gập
+        // (về phía lòng) là xoay quanh +Y với tay phải, −Y với tay trái; lệch quay (về ngón cái)
+        // là xoay quanh +X ở cả hai bên.
+        joint_limits.push(JointLimit::Swing {
+            joint: s(side, "wrist"),
+            twist_axis: -Vec3::Z,
+            flex_axis: Vec3::Y * side.sign(),
+            dev_axis: Vec3::X,
+            flex_deg: WRIST_FLEX_DEG,
+            dev_deg: WRIST_DEV_DEG,
+            twist_deg: WRIST_TWIST_DEG,
+        });
         feet.push(FootSpec {
             side,
             heel: Some(s(side, "heel")),
@@ -399,6 +427,9 @@ pub struct HandoffOptions {
     /// Lấy tọa độ (vị trí đứng, đường hộp, đích tay) từ tỷ lệ này thay vì của chính nhân vật: ca
     /// lỗi "chép tọa độ người cao sang chibi".
     pub layout: Option<Proportions>,
+    /// Ca cài lỗi "cổ tay gãy": dữ liệu nắm cũ — cổ tay khóa theo socket ở hai mặt đầu `±X` của
+    /// hộp với hướng đơn vị, nên bàn tay luôn chĩa thẳng xuống, gập 95–116° so với cẳng tay.
+    pub grip_hand_down: bool,
 }
 
 impl Default for HandoffOptions {
@@ -409,9 +440,21 @@ impl Default for HandoffOptions {
             minh_offset: Vec3::ZERO,
             pole_pass: false,
             layout: None,
+            grip_hand_down: false,
         }
     }
 }
+
+/// Khe giữa lòng bàn tay và mặt hộp khi nắm (mét).
+pub const PALM_GAP: f64 = 0.01;
+/// Chiều dài từ cổ tay tới đầu ngón, theo đơn vị `Proportions::hand` (cùng hình bàn tay của bộ
+/// tranh thử).
+pub const FINGER_REACH: f64 = 1.65;
+/// Nửa bề rộng bàn tay theo đơn vị `hand`.
+pub const HAND_HALF_WIDTH: f64 = 0.5;
+/// ID socket nắm ở mặt trước (`−Y`) của hộp cho tay phải (nửa trái hộp) và tay trái (nửa phải).
+pub const FRONT_LEFT: &str = "front.left";
+pub const FRONT_RIGHT: &str = "front.right";
 
 /// Ánh xạ sơ đồ `transfer` → thế giới của T03: `(x, y) → (x·scale, 0, y·scale + z0)`. `scale` là
 /// chiều dài cánh tay trên chia 94 đơn vị; `z0` đặt vai (y = 115) đúng độ cao vai của rig.
@@ -446,6 +489,10 @@ pub struct HandoffScene {
     pub style: Style,
     /// Hai shot trên CÙNG take: trung cảnh `[0, 40)` và cận tay `[40, 96)` (cắt sau khung 39).
     pub shots: Vec<HybridShot>,
+    /// Cách hai tay nắm hộp (đã suy từ IK của chính rig khi dựng cảnh).
+    pub grips: Vec<HandGrip>,
+    /// Độ dời của tâm hộp so với điểm hộp của sơ đồ đã đổi đơn vị.
+    pub box_offset: Vec3,
 }
 
 impl HandoffScene {
@@ -457,6 +504,22 @@ impl HandoffScene {
             ..Library::default()
         }
     }
+}
+
+/// Cách một tay nắm hộp trong T03.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HandGrip {
+    pub actor: String,
+    /// Socket của hộp mà socket nắm của tay khóa vào.
+    pub prop_socket: String,
+    /// Hướng thế giới của hệ cổ tay khi nắm (hộp không xoay nên cũng là hướng trong hệ hộp).
+    pub grip_rotation: Quat,
+    /// Hướng thế giới của hệ cổ tay ở tư thế nghỉ của đích IK (cổ tay trung tính so với cẳng tay).
+    pub rest_rotation: Quat,
+    /// Hướng trục bàn tay (cổ tay → mốc nắm) khi nắm, thế giới.
+    pub hand_axis: Vec3,
+    /// Độ lệch độ cao (mét) của cổ tay so với điểm nắm của sơ đồ để hai bàn tay không chồng nhau.
+    pub stagger: f64,
 }
 
 /// T03 đúng trên tỷ lệ `p`.
@@ -471,7 +534,12 @@ struct HandRole {
     chain: LimbChain,
     /// Hướng nhìn theo X thế giới.
     facing_x: f64,
-    prop_socket: &'static str,
+    /// Socket hai mặt đầu của hộp (dữ liệu nắm cũ, ca lỗi `grip_hand_down`).
+    end_socket: &'static str,
+    /// Socket mặt trước của hộp.
+    front_socket: &'static str,
+    /// Dấu X của nửa hộp mà tay này nắm.
+    sign: f64,
 }
 
 const HANDOFF_ROLES: [HandRole; 2] = [
@@ -481,7 +549,9 @@ const HANDOFF_ROLES: [HandRole; 2] = [
         side: BodySide::Right,
         chain: LimbChain::ArmRight,
         facing_x: 1.0,
-        prop_socket: "left",
+        end_socket: "left",
+        front_socket: FRONT_LEFT,
+        sign: -1.0,
     },
     HandRole {
         actor: "minh",
@@ -489,7 +559,9 @@ const HANDOFF_ROLES: [HandRole; 2] = [
         side: BodySide::Left,
         chain: LimbChain::ArmLeft,
         facing_x: -1.0,
-        prop_socket: "right",
+        end_socket: "right",
+        front_socket: FRONT_RIGHT,
+        sign: 1.0,
     },
 ];
 
@@ -506,12 +578,90 @@ fn fixture_issue(message: impl Into<String>) -> Issue {
     Issue::block(codes::BAD_VALUE, message).id("fixture")
 }
 
+/// Hướng cổ tay trung tính dọc trục `axis`: trục bàn tay (−Z cục bộ) theo `axis`, ngón cái (+Y
+/// cục bộ) hướng lên gần +Z thế giới nhất.
+fn neutral_along(axis: Vec3) -> Option<Quat> {
+    let a = axis.normalized()?;
+    let z = -a;
+    let y = (Vec3::Z - a * Vec3::Z.dot(a)).normalized()?;
+    Quat::from_axes(y.cross(z), y, z)
+}
+
+/// Giải IK tay `chain` của `character` (root `root`, mọi khớp khác ở tư thế nghỉ) để cổ tay tới
+/// `target`; trả (vị trí khuỷu, hướng thế giới của cổ tay khi cổ tay trung tính so với cẳng tay).
+fn arm_at(
+    character: &Character,
+    chain: LimbChain,
+    root: &Transform,
+    target: Vec3,
+) -> Result<(Vec3, Quat), Issue> {
+    let rig = LimbRig::from_character(character, chain)?;
+    let mut pose = Pose::new();
+    let base = LimbBase::of(character, &rig, root, &pose)?;
+    let sol = solve_limb(&rig, &base, &LimbGoal::position("fixture.arm", target), None)
+        .map_err(|e| e.to_issue())?;
+    sol.apply_to(&rig, &mut pose);
+    let elbow = crate::solve::bone_world(character, root, &pose, &rig.joints[1])?;
+    let wrist = crate::solve::bone_world(character, root, &pose, &rig.joints[2])?;
+    Ok((elbow.translation, wrist.rotation))
+}
+
+/// Khóa đích mỗi khung dọc đường `path` (khóa chỉ có vị trí): hướng cổ tay đi từ `grip` về hướng
+/// trung tính theo cẳng tay (cổ tay cục bộ = đơn vị) của lời giải IK nối tiếp tại khung đó, trộn
+/// smoothstep trong `blend` khung đầu.
+fn neutral_path(
+    character: &Character,
+    chain: LimbChain,
+    root: &Transform,
+    fps: Fps,
+    path: &[TargetKey],
+    grip: Quat,
+    blend: i64,
+) -> Result<Vec<TargetKey>, Issue> {
+    let rig = LimbRig::from_character(character, chain)?;
+    let (Some(first), Some(last)) = (path.first(), path.last()) else {
+        return Ok(Vec::new());
+    };
+    let (f0, f1) = (
+        fps.tick_to_frame(first.tick).unwrap_or(0),
+        fps.tick_to_frame(last.tick).unwrap_or(0),
+    );
+    let mut prev: Option<BendState> = None;
+    let mut keys = Vec::new();
+    for f in f0..=f1 {
+        let (position, _) = crate::model::track::sample_target_pose(path, fps.frame_to_tick(f))
+            .ok_or_else(|| fixture_issue("Đường đích rỗng"))?;
+        let mut pose = Pose::new();
+        let base = LimbBase::of(character, &rig, root, &pose)?;
+        let sol = solve_limb(&rig, &base, &LimbGoal::position("fixture.path", position), prev.as_ref())
+            .map_err(|e| e.to_issue())?;
+        prev = Some(sol.ik.state);
+        sol.apply_to(&rig, &mut pose);
+        let neutral = crate::solve::bone_world(character, root, &pose, &rig.joints[2])?.rotation;
+        let u = if blend > 0 {
+            ((f - f0) as f64 / blend as f64).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        let e = Interp::Smoothstep.ease(u);
+        let interp = if f == f1 { Interp::Hold } else { Interp::Linear };
+        keys.push(key(fps, f, position, Some(grip.slerp(neutral, e)), interp));
+    }
+    Ok(keys)
+}
+
 /// T03 trên tỷ lệ `p` với tùy chọn lỗi.
 ///
 /// Dựng từ `fixtures/lab/transfer.json` nhưng là take 3D đầy đủ: hai nhân vật toàn thân, hai bàn
 /// chân khóa đế suốt take, hộp theo đường vật `[0, 48)` rồi do tay trái Minh dẫn `[48, 96)`, cùng
-/// nắm `[36, 48)`, Lan nhả ở 48. Tiếp xúc khóa CẢ HƯỚNG (`lock_pose`) nên cổ tay = mốc nắm + `hand`
-/// theo +Z; hộp được hạ `hand` để cổ tay trùng điểm nắm của sơ đồ đã đổi đơn vị.
+/// nắm `[36, 48)`, Lan nhả ở 48. Tiếp xúc khóa CẢ HƯỚNG (`lock_pose`).
+///
+/// Cách nắm: mỗi người áp lòng bàn tay lên mặt hộp ở phía tay mình — với cả tay phải Lan (nhìn
+/// +X) lẫn tay trái Minh (nhìn −X) đó là mặt `−Y` của hộp — ngón tay chạy tiếp theo cẳng tay về
+/// phía giữa hộp, ngón cái lên, cổ tay trung tính. Hướng cẳng tay lấy từ IK của chính rig tại
+/// điểm nắm của sơ đồ (khung giữa khoảng cùng nắm), không dùng hằng số; hộp lùi ra sau `nửa bề
+/// rộng + khe` để cổ tay vẫn đúng điểm nắm của sơ đồ. Khi đầu ngón hai tay chạm nhau ở giữa hộp
+/// (tỷ lệ dài), hai bàn tay lệch độ cao `±nửa bề rộng bàn tay` (Lan trên, Minh dưới).
 pub fn t03_with(p: &Proportions, opt: &HandoffOptions) -> Result<HandoffScene, Issue> {
     let c: Transfer = crate::fixture::transfer();
     lab::run(&c, None).map_err(|e| e.to_issue())?;
@@ -521,23 +671,18 @@ pub fn t03_with(p: &Proportions, opt: &HandoffOptions) -> Result<HandoffScene, I
     let layout = opt.layout.as_ref().unwrap_or(p);
     let place = Placement::of(layout);
     let hand = p.hand;
-    let lower = Vec3::new(0.0, 0.0, hand);
-    let box_center = |f: i64| -> Result<Vec3, Issue> {
-        let b = lab::box_at(&c, None, f).map_err(|e| e.to_issue())?;
-        Ok(place.point(b) - lower)
-    };
-    let wrist = |role: &HandRole, f: i64| -> Result<Vec3, Issue> {
-        let sign = if role.prop_socket == "left" { -1.0 } else { 1.0 };
-        Ok(box_center(f)? + Vec3::new(sign * BOX_HALF_WIDTH, 0.0, 0.0) + lower)
+    let hw = BOX_HALF_WIDTH;
+    // Điểm hộp của sơ đồ đã đổi đơn vị.
+    let lab_box = |f: i64| -> Result<Vec3, Issue> {
+        Ok(place.point(lab::box_at(&c, None, f).map_err(|e| e.to_issue())?))
     };
     let shared = c.arms.b.grip[0];
     let switch = c.arms.a.grip[1];
     if !(0 < opt.a_release && opt.a_release <= switch) {
         return Err(fixture_issue("Khung nhả của Lan phải nằm trong (0, 48]"));
     }
-    let mut characters = Vec::new();
-    let mut actors = Vec::new();
-    let mut contacts = Vec::new();
+    // Nhân vật và root của hai người.
+    let mut setups = Vec::new();
     for role in &HANDOFF_ROLES {
         let arm = c
             .arms
@@ -550,6 +695,83 @@ pub fn t03_with(p: &Proportions, opt: &HandoffOptions) -> Result<HandoffScene, I
         let local = Vec3::new(role.side.sign() * p.shoulder_half, 0.0, 0.0);
         let root_xy = shoulder - rotation.rotate(local);
         let root = Transform::new(Vec3::new(root_xy.x, root_xy.y, 0.0), rotation);
+        setups.push((arm, character, rotation, shoulder, root));
+    }
+    // Cách nắm. Ca lỗi giữ nguyên dữ liệu cũ: socket mặt đầu, hướng đơn vị, hộp hạ `hand`.
+    let probe = (shared + switch) / 2;
+    let mut grips = Vec::new();
+    let delta;
+    if opt.grip_hand_down {
+        for (role, (_, _, rotation, ..)) in HANDOFF_ROLES.iter().zip(&setups) {
+            grips.push(HandGrip {
+                actor: role.actor.to_string(),
+                prop_socket: role.end_socket.to_string(),
+                grip_rotation: Quat::IDENTITY,
+                rest_rotation: *rotation,
+                hand_axis: -Vec3::Z,
+                stagger: 0.0,
+            });
+        }
+        delta = Vec3::new(0.0, 0.0, -hand);
+    } else {
+        // Hướng cẳng tay tại điểm nắm của sơ đồ (khung giữa khoảng cùng nắm), chiếu lên mặt
+        // phẳng XZ (mặt phẳng hai vai và hộp).
+        let mut axes = Vec::new();
+        for (role, (_, character, _, shoulder, root)) in HANDOFF_ROLES.iter().zip(&setups) {
+            let target = lab_box(probe)? + Vec3::X * (role.sign * hw);
+            let along = match arm_at(character, role.chain, root, target) {
+                Ok((elbow, _)) => target - elbow,
+                // Đích ngoài tầm (ca chép tọa độ sai tỷ lệ): lấy hướng vai → đích; bộ giải sẽ
+                // báo vô nghiệm ở bước giải take.
+                Err(_) => target - *shoulder,
+            };
+            let a = Vec3::new(along.x, 0.0, along.z)
+                .normalized()
+                .ok_or_else(|| fixture_issue("Cẳng tay nằm dọc trục nhìn tại điểm nắm"))?;
+            axes.push(a);
+        }
+        // Đầu ngón hai tay vượt qua nhau ở giữa hộp thì lệch độ cao hai bàn tay.
+        let tip = |i: usize| HANDOFF_ROLES[i].sign * hw + hand * FINGER_REACH * axes[i].x;
+        let stagger = if tip(0) >= tip(1) {
+            hand * HAND_HALF_WIDTH
+        } else {
+            0.0
+        };
+        delta = Vec3::new(0.0, hw + PALM_GAP, 0.5 * hand * (axes[0].z + axes[1].z));
+        for (i, (role, (_, character, _, _, root))) in HANDOFF_ROLES.iter().zip(&setups).enumerate()
+        {
+            let grip_rotation = neutral_along(axes[i])
+                .ok_or_else(|| fixture_issue("Không dựng được hướng nắm"))?;
+            let arm = c
+                .arms
+                .get(role.arm)
+                .ok_or_else(|| fixture_issue("Fixture thiếu tay"))?;
+            let rest_rotation = arm_at(character, role.chain, root, place.point(arm.rest))
+                .map(|(_, q)| q)
+                .unwrap_or(grip_rotation);
+            grips.push(HandGrip {
+                actor: role.actor.to_string(),
+                prop_socket: role.front_socket.to_string(),
+                grip_rotation,
+                rest_rotation,
+                hand_axis: axes[i],
+                stagger: if i == 0 { stagger } else { -stagger },
+            });
+        }
+    }
+    let box_center = |f: i64| -> Result<Vec3, Issue> { Ok(lab_box(f)? + delta) };
+    // Cổ tay khi nắm: điểm nắm của sơ đồ (mặt đầu hộp) cộng độ lệch độ cao.
+    let wrist = |i: usize, f: i64| -> Result<Vec3, Issue> {
+        Ok(lab_box(f)? + Vec3::X * (HANDOFF_ROLES[i].sign * hw) + Vec3::Z * grips[i].stagger)
+    };
+    let mut characters = Vec::new();
+    let mut actors = Vec::new();
+    let mut contacts = Vec::new();
+    for (i, (role, (arm, character, rotation, shoulder, root))) in
+        HANDOFF_ROLES.iter().zip(setups).enumerate()
+    {
+        let grip = &grips[i];
+        let (grip_rot, rest_rot) = (grip.grip_rotation, grip.rest_rotation);
         let rest = place.point(arm.rest);
         let t = arm.transition as i64;
         let mut ik_targets = Vec::new();
@@ -564,17 +786,11 @@ pub fn t03_with(p: &Proportions, opt: &HandoffOptions) -> Result<HandoffScene, I
                 chain: role.chain,
                 range: TickRange::from_frames(fps, 0, grip_start),
                 space: TargetSpace::World,
-                // Hướng bàn tay đi từ hướng nghỉ (theo thân) tới hướng nắm (đơn vị) để tay không
-                // xoay giật ở khung bắt đầu nắm.
+                // Hướng bàn tay đi từ hướng nghỉ (trung tính theo cẳng tay) tới hướng nắm để tay
+                // không xoay giật ở khung bắt đầu nắm.
                 keys: vec![
-                    key(fps, grip_start - t, rest, Some(rotation), Interp::Smoothstep),
-                    key(
-                        fps,
-                        grip_start,
-                        wrist(role, grip_start)?,
-                        Some(Quat::IDENTITY),
-                        Interp::Hold,
-                    ),
+                    key(fps, grip_start - t, rest, Some(rest_rot), Interp::Smoothstep),
+                    key(fps, grip_start, wrist(i, grip_start)?, Some(grip_rot), Interp::Hold),
                 ],
                 pole: None,
                 blend_in: Tick(0),
@@ -584,22 +800,34 @@ pub fn t03_with(p: &Proportions, opt: &HandoffOptions) -> Result<HandoffScene, I
         }
         if role.arm == "A" {
             let r = opt.a_release;
-            let start = wrist(role, r - 1)?;
+            let start = wrist(i, r - 1)?;
             let keys = if opt.pole_pass {
                 // Đi qua đúng đường thẳng vai + pole (hệ thế giới) ở giữa chuyển động.
                 let pole = rotation.rotate(Vec3::new(0.0, -0.6, -0.8));
                 let through = shoulder + pole * (0.6 * p.reach());
-                let half = Quat::IDENTITY.slerp(rotation, 0.5);
-                vec![
-                    key(fps, r - 1, start, Some(Quat::IDENTITY), Interp::Smoothstep),
-                    key(fps, r - 1 + t, through, Some(half), Interp::Smoothstep),
-                    key(fps, r - 1 + t + t / 2, rest, Some(rotation), Interp::Hold),
-                ]
+                let path = vec![
+                    key(fps, r - 1, start, None, Interp::Smoothstep),
+                    key(fps, r - 1 + t, through, None, Interp::Smoothstep),
+                    key(fps, r - 1 + t + t / 2, rest, None, Interp::Hold),
+                ];
+                if opt.grip_hand_down {
+                    let half = grip_rot.slerp(rest_rot, 0.5);
+                    let mut keys = path;
+                    for (k, q) in keys.iter_mut().zip([grip_rot, half, rest_rot]) {
+                        k.rotation = Some(q);
+                    }
+                    keys
+                } else {
+                    // Khóa từng khung trên đúng đường đó; hướng cổ tay đi từ hướng nắm về hướng
+                    // trung tính theo cẳng tay của chính lời giải IK tại mỗi khung (giải nối tiếp
+                    // như bộ giải take), nên cổ tay không bị bẻ khi cẳng tay quét qua pole.
+                    neutral_path(&character, role.chain, &root, fps, &path, grip_rot, t)?
+                }
             } else {
                 // Tay rời hộp giữ hướng nắm rồi xoay dần về hướng nghỉ: không giật ở khung nhả.
                 vec![
-                    key(fps, r - 1, start, Some(Quat::IDENTITY), Interp::Smoothstep),
-                    key(fps, r - 1 + t, rest, Some(rotation), Interp::Hold),
+                    key(fps, r - 1, start, Some(grip_rot), Interp::Smoothstep),
+                    key(fps, r - 1 + t, rest, Some(rest_rot), Interp::Hold),
                 ]
             };
             ik_targets.push(crate::model::IkTarget {
@@ -614,7 +842,7 @@ pub fn t03_with(p: &Proportions, opt: &HandoffOptions) -> Result<HandoffScene, I
                 priority: 0,
             });
         } else {
-            // Tay dẫn của Minh: đường cổ tay trùng đường hộp + nửa bề rộng (khóa ở các mốc hộp).
+            // Tay dẫn của Minh: đường cổ tay trùng điểm nắm của sơ đồ (khóa ở các mốc hộp).
             let mut keys = Vec::new();
             let marks: Vec<i64> = c
                 .box_keys
@@ -622,8 +850,8 @@ pub fn t03_with(p: &Proportions, opt: &HandoffOptions) -> Result<HandoffScene, I
                 .map(|k| k.0)
                 .filter(|f| *f >= switch - 1)
                 .collect();
-            for (i, f) in marks.iter().enumerate() {
-                let interp = if i + 1 == marks.len() {
+            for (k, f) in marks.iter().enumerate() {
+                let interp = if k + 1 == marks.len() {
                     Interp::Hold
                 } else {
                     Interp::Smoothstep
@@ -631,8 +859,8 @@ pub fn t03_with(p: &Proportions, opt: &HandoffOptions) -> Result<HandoffScene, I
                 keys.push(key(
                     fps,
                     *f,
-                    wrist(role, *f)? + opt.minh_offset,
-                    Some(Quat::IDENTITY),
+                    wrist(i, *f)? + opt.minh_offset,
+                    Some(grip_rot),
                     interp,
                 ));
             }
@@ -651,7 +879,7 @@ pub fn t03_with(p: &Proportions, opt: &HandoffOptions) -> Result<HandoffScene, I
         contacts.push(Contact {
             id: format!("grip.{}", role.arm),
             source: SocketRef::new(role.actor, s(role.side, "grip")),
-            target: SocketRef::new(BOX, role.prop_socket),
+            target: SocketRef::new(BOX, grip.prop_socket.as_str()),
             range: TickRange::from_frames(fps, grip_start, grip_end),
             mode: ContactMode::LockPose,
             offset: Transform::IDENTITY,
@@ -702,7 +930,22 @@ pub fn t03_with(p: &Proportions, opt: &HandoffOptions) -> Result<HandoffScene, I
             interp: Interp::Smoothstep,
         });
     }
-    let prop = box_prop(BOX_HALF_WIDTH, BOX_HALF_HEIGHT);
+    let mut prop = box_prop(hw, BOX_HALF_HEIGHT);
+    if !opt.grip_hand_down {
+        // Socket mặt trước: cổ tay = tâm hộp + offset + R·(0, 0, hand) phải trùng điểm nắm.
+        for (role, g) in HANDOFF_ROLES.iter().zip(&grips) {
+            let offset = Vec3::X * (role.sign * hw) + Vec3::Z * g.stagger + g.hand_axis * hand
+                - delta;
+            prop.sockets.push(PropSocket {
+                id: g.prop_socket.clone(),
+                kind: PropSocketKind::Grip,
+                offset,
+                rotation: g.grip_rotation,
+                hand: Some(role.side),
+                hinge: None,
+            });
+        }
+    }
     let event = |id: &str, frame: i64, kind: &str, contact: &str| TakeEvent {
         id: id.to_string(),
         tick: fps.frame_to_tick(frame),
@@ -744,7 +987,7 @@ pub fn t03_with(p: &Proportions, opt: &HandoffOptions) -> Result<HandoffScene, I
                     range: TickRange::from_frames(fps, switch, n),
                     driver: PropDriver::Hand {
                         socket: SocketRef::new("minh", "grip.L"),
-                        grip: "right".to_string(),
+                        grip: grips[1].prop_socket.clone(),
                     },
                 },
             ],
@@ -786,6 +1029,8 @@ pub fn t03_with(p: &Proportions, opt: &HandoffOptions) -> Result<HandoffScene, I
         prop,
         style: lab_style(),
         shots,
+        grips,
+        box_offset: delta,
     })
 }
 

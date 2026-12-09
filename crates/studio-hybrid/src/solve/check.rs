@@ -17,6 +17,7 @@
 //! | Xuyên mặt đỡ / cặp bị cấm | ≤ 0,003·H |
 //! | Biên đổi nguồn của vật | ≤ 1 mm và 1° |
 //! | Nhảy đường vật: gia tốc rời rạc (trừ trọng lực của quỹ đạo tự do) | ≤ 0,005·H |
+//! | Góc khớp có giới hạn giải phẫu (cổ tay, xoắn cẳng tay) | trong miền khai báo của rig |
 //!
 //! H của cảnh (cho đạo cụ) là H nhỏ nhất trong các diễn viên của take.
 use super::take::{DriverKind, TakeSolution, WorldFrame};
@@ -230,6 +231,7 @@ pub fn check_solution(
     };
     let mut results = vec![
         ctx.ik_reach(),
+        ctx.joint_limits(),
         ctx.foot_lock(),
         ctx.contact_residual(),
         ctx.driver_continuity(),
@@ -311,6 +313,7 @@ fn status_of(issues: &[Issue]) -> CheckStatus {
         codes::IK_TOO_NEAR,
         codes::IK_SINGULAR,
         codes::IK_JOINT_LIMIT,
+        codes::IK_ORIENTATION_LIMIT,
     ];
     let blocks: Vec<&Issue> = issues
         .iter()
@@ -474,6 +477,7 @@ impl<'a> Ctx<'a> {
             codes::IK_JOINT_LIMIT,
             codes::IK_POLE_DEGENERATE,
             codes::IK_BRANCH_HELD,
+            codes::IK_ORIENTATION_LIMIT,
         ];
         let mut issues: Vec<Issue> = self
             .sol
@@ -605,6 +609,130 @@ impl<'a> Ctx<'a> {
             "",
             examined,
             "không có diễn viên nào trong khoảng giải",
+        )
+    }
+
+    /// Góc khớp của lời giải so với giới hạn giải phẫu (`JointLimit::Swing`/`Twist`) của rig. Đo
+    /// trên mọi khung, mọi diễn viên, mọi khớp có giới hạn — kể cả chi chạy FK — từ chính biến đổi
+    /// thế giới của lời giải. Tay mang hướng khóa (tiếp xúc khóa hướng, đích IK có hướng) mà rig
+    /// không khai báo giới hạn lắc cho cổ tay thì phép kiểm không được tính là đạt (`NOT_RUN`).
+    fn joint_limits(&self) -> CheckResult {
+        use super::limit;
+        let mut violations = Vec::new();
+        let (mut swing, mut swing_twist, mut twist, mut over) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for f in &self.sol.frames {
+            for (actor, a) in &f.actors {
+                let Some(c) = self.character(actor) else {
+                    continue;
+                };
+                for l in &c.joint_limits {
+                    let joint = l.joint();
+                    let Some(m) = limit::local_rotation(c, &a.bones, &a.root, joint)
+                        .and_then(|q| limit::measure(l, q))
+                    else {
+                        continue;
+                    };
+                    match l {
+                        JointLimit::Swing { .. } => {
+                            swing.push((f.frame, m.swing_deg));
+                            swing_twist.push((f.frame, m.twist_deg.abs()));
+                        }
+                        _ => twist.push((f.frame, m.twist_deg.abs())),
+                    }
+                    over.push((f.frame, m.over_deg));
+                    if m.over_deg > super::limb::LIMIT_EPS_DEG {
+                        let range = match l {
+                            JointLimit::Swing {
+                                flex_deg,
+                                dev_deg,
+                                twist_deg,
+                                ..
+                            } => format!(
+                                "flexRange=[{}, {}] devRange=[{}, {}] twistRange=[{}, {}]",
+                                flex_deg[0], flex_deg[1], dev_deg[0], dev_deg[1], twist_deg[0],
+                                twist_deg[1]
+                            ),
+                            JointLimit::Twist { range_deg, .. } => {
+                                format!("twistRange=[{}, {}]", range_deg[0], range_deg[1])
+                            }
+                            _ => String::new(),
+                        };
+                        violations.push(Violation {
+                            key: format!("limit/{actor}/{joint}"),
+                            frame: f.frame,
+                            value: m.over_deg,
+                            issue: Issue::block(
+                                codes::JOINT_LIMIT_EXCEEDED,
+                                "Góc khớp vượt giới hạn giải phẫu khai báo trong rig",
+                            )
+                            .ids([actor.as_str(), joint])
+                            .evidence(format!(
+                                "joint={joint} flexDeg={:.2} devDeg={:.2} twistDeg={:.2} swingDeg={:.2} overDeg={:.2}",
+                                m.flex_deg, m.dev_deg, m.twist_deg, m.swing_deg, m.over_deg
+                            ))
+                            .evidence(range),
+                        });
+                    }
+                }
+            }
+        }
+        // Tay mang hướng khóa mà cổ tay không có giới hạn: không đo được, không được báo đạt.
+        let mut uncovered: Vec<String> = Vec::new();
+        let mut need = |actor: &str, chain: LimbChain| {
+            let Some(c) = self.character(actor) else {
+                return;
+            };
+            let Some(end) = c.limb(chain).map(|l| l.joints[2].clone()) else {
+                return;
+            };
+            if limit::swing_limit(c, &end).is_none() {
+                let tag = format!("{actor}/{end}");
+                if !uncovered.contains(&tag) {
+                    uncovered.push(tag);
+                }
+            }
+        };
+        for contact in self.take.contacts.iter().filter(|c| c.mode.locks_rotation()) {
+            for end in [&contact.source, &contact.target] {
+                if let Some(chain) = self
+                    .character(&end.owner)
+                    .and_then(|c| c.chain_of_socket(&end.socket))
+                    .filter(|ch| is_arm(*ch))
+                {
+                    need(&end.owner, chain);
+                }
+            }
+        }
+        for track in &self.take.actors {
+            for t in &track.ik_targets {
+                if is_arm(t.chain) && t.keys.iter().any(|k| k.rotation.is_some()) {
+                    need(&track.id, t.chain);
+                }
+            }
+        }
+        let issues = merge(self.fps, violations);
+        let examined = !over.is_empty() && uncovered.is_empty();
+        let nothing = if uncovered.is_empty() {
+            "rig không khai báo giới hạn lắc/xoắn nào để đo".to_string()
+        } else {
+            format!(
+                "tay mang hướng khóa nhưng rig không khai báo giới hạn cổ tay: [{}]",
+                uncovered.join(", ")
+            )
+        };
+        result_of(
+            checks::JOINT_LIMITS,
+            vec![
+                Metric::from_samples("swing.angleDeg", "°", None, &swing),
+                Metric::from_samples("swing.twistDeg", "°", None, &swing_twist),
+                Metric::from_samples("twist.absDeg", "°", None, &twist),
+                Metric::from_samples("jointLimit.overDeg", "°", Some(0.0), &over),
+            ],
+            issues,
+            "",
+            examined,
+            &nothing,
         )
     }
 
@@ -1082,6 +1210,7 @@ impl<'a> Ctx<'a> {
             codes::IK_JOINT_LIMIT,
             codes::IK_POLE_DEGENERATE,
             codes::IK_BRANCH_HELD,
+            codes::IK_ORIENTATION_LIMIT,
         ];
         // Lỗi khác của bộ giải (vòng phụ thuộc, thiếu tiếp xúc dẫn, thiếu tham chiếu).
         let mut issues: Vec<Issue> = self

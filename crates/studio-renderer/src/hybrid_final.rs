@@ -62,7 +62,10 @@ use studio_hybrid::validate::checks;
 use tiny_skia::{FillRule, Mask, PathBuilder, Transform};
 
 /// Phiên bản bộ dựng hình cuối (đi vào khóa cache).
-pub const FINAL_RENDER_VERSION: &str = "hybrid-final@2";
+///
+/// `@3`: nêm khép ở mọi đỉnh trong của nét (trước chỉ có đĩa khi góc quay > 10°, để hở khe hình nêm
+/// ở góc quay 1–10°: vạch sáng cắt ngang nét).
+pub const FINAL_RENDER_VERSION: &str = "hybrid-final@3";
 /// Mã vùng của chỗ giữ `NEED_DRAWING`.
 pub const PLACEHOLDER_ID: u16 = 0xFFFF;
 /// Màu chỗ giữ.
@@ -71,7 +74,8 @@ pub const PLACEHOLDER_RGB: [u8; 3] = [214, 0, 147];
 pub const FRINGE_MAX: f64 = 0.2;
 /// Độ chênh độ sâu (phần `H`) tối thiểu để coi là đè sai thứ tự.
 pub const DEPTH_CONFLICT_RATIO_H: f64 = 0.02;
-/// Góc đổi hướng (độ) từ đó thêm đĩa tròn ở mẫu nét.
+/// Góc đổi hướng (độ) từ đó thêm đĩa tròn ở mẫu nét (mối tròn). Dưới góc này, mối giữa hai hình
+/// thang liền nhau được khép bằng nêm tam giác ở cả hai phía (xem [`push_stroke_path`]).
 const TURN_DISC_DEG: f64 = 10.0;
 
 /// Các ảnh xuất được.
@@ -398,6 +402,7 @@ fn static_unit(unit: &str) -> &'static str {
         "H" => "H",
         "luma" => "luma",
         "pairs" => "pairs",
+        "w" => "w",
         _ => "",
     }
 }
@@ -783,15 +788,44 @@ fn push_stroke_path(pb: &mut PathBuilder, pts: &[P2], widths: &[f64], closed: bo
         poly(pb, &ring);
     };
     let segs = if closed { n } else { n.saturating_sub(1) };
+    // Pháp tuyến của đoạn khác rỗng gần nhất đi vào/ra mỗi đỉnh (để khép nêm ở mối).
+    let mut normals: Vec<Option<P2>> = vec![None; segs];
+    for k in 0..segs {
+        let (a, b) = (pts[k], pts[(k + 1) % n]);
+        let d = curve::sub(b, a);
+        let l = curve::len(d);
+        if l >= 1e-9 {
+            normals[k] = Some([-d[1] / l, d[0] / l]);
+        }
+    }
     for k in 0..segs {
         let (a, b) = (pts[k], pts[(k + 1) % n]);
         let (wa, wb) = (0.5 * widths[k], 0.5 * widths[(k + 1) % n]);
-        let d = curve::sub(b, a);
-        let l = curve::len(d);
-        if l < 1e-9 {
+        let Some(nn) = normals[k] else {
             continue;
+        };
+        // Kéo dài hình thang 0,25 px mỗi đầu (nằm trong đĩa đầu nét / nêm mối): cạnh của các hình
+        // con không trùng khít nhau, nên bộ khử răng cưa 4×4 không đếm hụt mẫu con ở đường nối.
+        let u = [nn[1], -nn[0]];
+        let vertex = b;
+        let (a, b) = (curve::sub(a, curve::scale(u, 0.25)), curve::add(b, curve::scale(u, 0.25)));
+        // Nêm ở đỉnh `b` giữa đoạn này và đoạn khác rỗng kế tiếp: phía lồi của hai hình thang để
+        // hở khe hình nêm rộng ≈ (w/2)·θ; nêm hai phía (phía lõm nằm sẵn trong thân nét).
+        let next = if closed { Some((k + 1) % segs) } else { (k + 1 < segs).then_some(k + 1) };
+        if let Some(nj) = next.and_then(|j| normals[j]) {
+            if curve::cross(nn, nj).abs() > 1e-12 {
+                for sg in [1.0, -1.0] {
+                    poly(
+                        pb,
+                        &[
+                            vertex,
+                            curve::add(vertex, curve::scale(nn, sg * wb)),
+                            curve::add(vertex, curve::scale(nj, sg * wb)),
+                        ],
+                    );
+                }
+            }
         }
-        let nn = [-d[1] / l, d[0] / l];
         poly(
             pb,
             &[
@@ -905,6 +939,8 @@ fn render_with(x: &FrameCtx) -> (FrameImages, Vec<PixelEvent>) {
     let mut hole_max = 0.0f64;
     let mut fringe_worst: Option<(f64, [i64; 2], SurfaceKey)> = None;
     let mut fringe_edges = 0usize;
+    // Mã vùng → (bề mặt, tranh, bề rộng nét ngoài lớn nhất px) cho FILL_EDGE_UNINKED.
+    let mut fill_meta: BTreeMap<u16, (SurfaceKey, String, f64)> = BTreeMap::new();
     for (key, slots) in &groups {
         let Some(r) = x.posed.region(&key.0, &key.1) else {
             continue;
@@ -1034,6 +1070,18 @@ fn render_with(x: &FrameCtx) -> (FrameImages, Vec<PixelEvent>) {
         }
         // Ghép bề mặt lên ảnh.
         let id = x.legend.id(&key.0, &key.1, &key.2);
+        let w_outer = r
+            .deformed
+            .strokes
+            .iter()
+            .filter(|s| {
+                s.role != studio_hybrid::model::StrokeRole::Inner
+                    && slots.iter().any(|si| x.plan.layers[*si].layer == s.layer)
+            })
+            .flat_map(|s| s.widths.iter().copied())
+            .fold(0.0f64, f64::max);
+        let prev_w = fill_meta.get(&id).map_or(0.0, |m| m.2);
+        fill_meta.insert(id, (key.clone(), r.drawing.clone(), w_outer.max(prev_w)));
         for yy in 0..surf.h {
             for xx in 0..surf.w {
                 let si = yy * surf.w + xx;
@@ -1083,6 +1131,7 @@ fn render_with(x: &FrameCtx) -> (FrameImages, Vec<PixelEvent>) {
         });
     }
     layer_order_events(x, &overlaps, &mut events);
+    uninked_fill_events(x, &img, &fill_meta, &mut events);
     fringe_events(&x.frame.shot, fringe_worst, fringe_edges, &take_ref(x.take), &mut events);
     (img, events)
 }
@@ -1246,6 +1295,189 @@ fn layer_order_events(x: &FrameCtx, overlaps: &BTreeMap<(u16, u16), usize>, even
             value: worst,
         });
     }
+}
+
+/// Bán kính (px) quanh mép tô trong đó phải có mực: `max(1,5 px; 0,25w)`.
+pub const FILL_EDGE_INK_RADIUS_W: f64 = 0.25;
+/// Ngưỡng đoạn mép tô liền không mực (phần `w`).
+pub const FILL_EDGE_RUN_W: f64 = 0.5;
+
+/// `FILL_EDGE_UNINKED` (thuộc INK_CONTINUITY, mức review): trên ảnh đã ghép, điểm biên của mã vùng
+/// (lân cận 4 hướng thuộc nền hoặc bề mặt khác; các mã cùng thực thể và cùng `surface` là một
+/// vùng; bỏ mép khung ảnh và chỗ giữ `NEED_DRAWING`) cách mực còn thấy (alpha ≥ 0,5) quá
+/// `max(1,5 px; 0,25w)` (biến đổi khoảng cách hai lượt) là mép không nét. Đoạn liền 8 hướng dài
+/// nhất (cạnh lớn của hộp bao) chia cho `w` (bề rộng nét ngoài lớn nhất của bề mặt) là
+/// `fill.uninkedRunW`; vượt `0,5w` là phát hiện. Bề mặt không có nét ngoài nào không được đo
+/// (ghi chú), vì không có `w` để quy chiếu.
+fn uninked_fill_events(
+    x: &FrameCtx,
+    img: &FrameImages,
+    meta: &BTreeMap<u16, (SurfaceKey, String, f64)>,
+    events: &mut Vec<PixelEvent>,
+) {
+    let (w, h) = (img.width as usize, img.height as usize);
+    if w < 3 || h < 3 || meta.is_empty() {
+        return;
+    }
+    let group = |id: u16| -> Option<(&str, &str)> {
+        meta.get(&id).map(|(k, _, _)| (k.0.as_str(), k.2.as_str()))
+    };
+    // Khoảng cách (px) tới điểm mực gần nhất, chamfer 1/√2 hai lượt.
+    let inf = f32::INFINITY;
+    let mut dist: Vec<f32> = img.ink.iter().map(|c| if c[3] >= 0.5 { 0.0 } else { inf }).collect();
+    let d2 = std::f32::consts::SQRT_2;
+    for y in 0..h {
+        for xx in 0..w {
+            let i = y * w + xx;
+            let mut v = dist[i];
+            if xx > 0 {
+                v = v.min(dist[i - 1] + 1.0);
+            }
+            if y > 0 {
+                v = v.min(dist[i - w] + 1.0);
+                if xx > 0 {
+                    v = v.min(dist[i - w - 1] + d2);
+                }
+                if xx + 1 < w {
+                    v = v.min(dist[i - w + 1] + d2);
+                }
+            }
+            dist[i] = v;
+        }
+    }
+    for y in (0..h).rev() {
+        for xx in (0..w).rev() {
+            let i = y * w + xx;
+            let mut v = dist[i];
+            if xx + 1 < w {
+                v = v.min(dist[i + 1] + 1.0);
+            }
+            if y + 1 < h {
+                v = v.min(dist[i + w] + 1.0);
+                if xx + 1 < w {
+                    v = v.min(dist[i + w + 1] + d2);
+                }
+                if xx > 0 {
+                    v = v.min(dist[i + w - 1] + d2);
+                }
+            }
+            dist[i] = v;
+        }
+    }
+    let mut bad = vec![false; w * h];
+    let mut any_bad = false;
+    for y in 1..h - 1 {
+        for xx in 1..w - 1 {
+            let i = y * w + xx;
+            let id = img.region[i];
+            if id == 0 || id == PLACEHOLDER_ID {
+                continue;
+            }
+            let Some(g) = group(id) else { continue };
+            let wref = meta[&id].2;
+            if wref <= 0.0 {
+                continue;
+            }
+            let edge = [i - 1, i + 1, i - w, i + w].into_iter().any(|j| {
+                let o = img.region[j];
+                o != PLACEHOLDER_ID && (o == 0 || group(o).is_some_and(|go| go != g))
+            });
+            let r = (FILL_EDGE_INK_RADIUS_W * wref).max(1.5);
+            if edge && f64::from(dist[i]) > r {
+                bad[i] = true;
+                any_bad = true;
+            }
+        }
+    }
+    let measured: BTreeSet<u16> = meta.iter().filter(|(_, m)| m.2 > 0.0).map(|(id, _)| *id).collect();
+    if measured.is_empty() {
+        return;
+    }
+    events.push(PixelEvent::Examine {
+        check: checks::INK_CONTINUITY.to_string(),
+        n: measured.len(),
+    });
+    // Đoạn liền 8 hướng: (mã vùng, dài nhất theo cạnh hộp bao, điểm đầu).
+    let mut worst: BTreeMap<u16, (f64, [usize; 2], usize)> = BTreeMap::new();
+    if any_bad {
+        let mut seen = vec![false; w * h];
+        let mut stack = Vec::new();
+        for start in 0..w * h {
+            if !bad[start] || seen[start] {
+                continue;
+            }
+            seen[start] = true;
+            stack.push(start);
+            let id = img.region[start];
+            let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0usize, 0usize);
+            let mut count = 0usize;
+            while let Some(i) = stack.pop() {
+                let (px, py) = (i % w, i / w);
+                count += 1;
+                x0 = x0.min(px);
+                y0 = y0.min(py);
+                x1 = x1.max(px);
+                y1 = y1.max(py);
+                for dy in -1i64..=1 {
+                    for dx in -1i64..=1 {
+                        let (qx, qy) = (px as i64 + dx, py as i64 + dy);
+                        if qx < 0 || qy < 0 || qx >= w as i64 || qy >= h as i64 {
+                            continue;
+                        }
+                        let j = qy as usize * w + qx as usize;
+                        if bad[j] && !seen[j] && img.region[j] == id {
+                            seen[j] = true;
+                            stack.push(j);
+                        }
+                    }
+                }
+            }
+            let run = ((x1 - x0).max(y1 - y0) + 1) as f64;
+            let e = worst.entry(id).or_insert((0.0, [start % w, start / w], 0));
+            if run > e.0 {
+                *e = (run, [start % w, start / w], count);
+            }
+        }
+    }
+    let mut frame_worst = 0.0f64;
+    for (id, (run, at, count)) in &worst {
+        let (key, drawing, wref) = &meta[id];
+        let ratio = run / wref;
+        frame_worst = frame_worst.max(ratio);
+        if ratio <= FILL_EDGE_RUN_W {
+            continue;
+        }
+        let Some(d) = drawing_of(x.lib, drawing) else { continue };
+        let issue = Issue::review(
+            codes::FILL_EDGE_UNINKED,
+            "Mép mảng tô trên hình cuối không có nét (màu tràn ra ngoài nét hoặc biên hở)",
+        )
+        .ids([
+            take_ref(x.take),
+            x.frame.shot.clone(),
+            key.0.clone(),
+            key.1.clone(),
+            drawing.clone(),
+            key.2.clone(),
+        ])
+        .evidence(format!(
+            "runPx={run:.0} w={wref:.2} runW={ratio:.2} limitW={FILL_EDGE_RUN_W} at={},{} edgePx={count}",
+            at[0], at[1]
+        ));
+        let issue = studio_hybrid::art::check::exempt(d, checks::INK_CONTINUITY, x.frame.tick, issue);
+        events.push(PixelEvent::Finding {
+            check: checks::INK_CONTINUITY.to_string(),
+            value: ratio,
+            issue,
+        });
+    }
+    events.push(PixelEvent::Sample {
+        check: checks::INK_CONTINUITY.to_string(),
+        metric: "fill.uninkedRunW".to_string(),
+        unit: "w".to_string(),
+        threshold: Some(FILL_EDGE_RUN_W),
+        value: frame_worst,
+    });
 }
 
 fn luma(c: [f32; 3]) -> f64 {
@@ -1559,6 +1791,39 @@ mod tests {
         let a = surf.color[30 * 40 + 20][3];
         assert!(a > 0.99, "đỉnh chữ V phải đặc, alpha={a}");
         assert!(surf.color[20 * 40 + 20][3] < 0.01, "giữa chữ V phải trống");
+    }
+
+    /// Cung tròn chia đỉnh với góc quay nhỏ (≤ 10°, không có đĩa): thân nét phải đặc. Trước khi có
+    /// nêm khép mối, phía lồi để hở khe hình nêm (độ phủ nhỏ nhất ~127/255 ở góc quay 3,8°).
+    #[test]
+    fn gently_curved_stroke_body_has_no_wedge_gaps() {
+        for step_deg in [1.53f64, 3.82, 4.58, 7.64] {
+            let (r, w) = (60.0, 16.88);
+            let mut surf = Surface::new([0, 0, 160, 160]);
+            let c = [80.0, 80.0];
+            let n = (90.0 / step_deg).floor() as usize + 1;
+            let pts: Vec<P2> = (0..n)
+                .map(|k| {
+                    let t = (k as f64 * step_deg).to_radians();
+                    [c[0] + r * t.cos(), c[1] + r * t.sin()]
+                })
+                .collect();
+            let widths = vec![w; n];
+            draw_strokes(&mut surf, &[(&pts, &widths, false)], [0.0, 0.0, 0.0]);
+            let mut worst: f32 = 1.0;
+            let end = (n - 1) as f64 * step_deg;
+            for y in 0..160 {
+                for x in 0..160 {
+                    let (px, py) = (x as f64 + 0.5 - c[0], y as f64 + 0.5 - c[1]);
+                    let d = (px * px + py * py).sqrt();
+                    let t = py.atan2(px).to_degrees();
+                    if (d - r).abs() <= 0.4 * w && t > 2.0 && t < end - 2.0 {
+                        worst = worst.min(surf.color[y * 160 + x][3]);
+                    }
+                }
+            }
+            assert!(worst >= 0.99, "bước {step_deg}°: độ phủ nhỏ nhất {worst}");
+        }
     }
 
     #[test]

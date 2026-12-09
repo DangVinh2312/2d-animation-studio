@@ -1,10 +1,10 @@
 {
- "compared": 1062,
+ "compared": 1098,
  "failures": 6,
- "maxPx": 3.03318668899831,
+ "maxPx": 3.1121806310844047,
  "missing": 0,
  "missingViews": [],
- "p95Px": 0.0010787036599411292,
+ "p95Px": 0.17939414610548282,
  "passed": false,
  "perView": [
   {
@@ -52,21 +52,21 @@
   {
    "camera": "s01.camera",
    "frame": 47,
-   "maxPx": 1.3786860991179597,
+   "maxPx": 1.4145745138153605,
    "missing": 0,
    "version": 1
   },
   {
    "camera": "s02.camera",
    "frame": 47,
-   "maxPx": 3.03318668899831,
+   "maxPx": 3.1121806310844047,
    "missing": 0,
    "version": 1
   },
   {
    "camera": "q34.camera",
    "frame": 47,
-   "maxPx": 0.704786592505065,
+   "maxPx": 0.7332339583606109,
    "missing": 0,
    "version": 1
   },
@@ -142,6 +142,6 @@
   "camera": "s02.camera",
   "frame": 47,
   "landmark": "lan/bone/elbow.R",
-  "px": 3.03318668899831
+  "px": 3.1121806310844047
  }
 }

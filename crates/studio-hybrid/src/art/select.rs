@@ -297,6 +297,65 @@ pub fn bend_angles(character: &Character, actor: &ActorView) -> BTreeMap<String,
     out
 }
 
+/// Góc quay có dấu đầy đủ (độ, `atan2`, cùng dấu với [`bend_angles`]) giữa đoạn gốc→giữa và
+/// giữa→ngọn của mỗi chi trên ảnh. Khác [`bend_angles`] (`asin`, chỉ đến ±90°): giữ được độ lớn của
+/// gập sâu để so với góc giữa hai khung của tranh (cổng chênh gập, [`turn_gate`]).
+pub fn bend_turns(character: &Character, actor: &ActorView) -> BTreeMap<String, f64> {
+    let mut out = BTreeMap::new();
+    let px = |bone: &str| actor.bones.get(bone).and_then(|b| b.at.px);
+    for limb in &character.limbs {
+        let [a, b, c] = &limb.joints;
+        let (Some(s), Some(e), Some(w)) = (px(a), px(b), px(c)) else {
+            continue;
+        };
+        if let Some(t) = signed_turn(s, e, w) {
+            out.insert(b.clone(), t);
+        }
+    }
+    out
+}
+
+fn signed_turn(s: [f64; 2], e: [f64; 2], w: [f64; 2]) -> Option<f64> {
+    let u = [e[0] - s[0], e[1] - s[1]];
+    let v = [w[0] - e[0], w[1] - e[1]];
+    if u[0].hypot(u[1]) <= 1e-9 || v[0].hypot(v[1]) <= 1e-9 {
+        return None;
+    }
+    Some((u[0] * v[1] - u[1] * v[0]).atan2(u[0] * v[0] + u[1] * v[1]).to_degrees())
+}
+
+/// Hệ số an toàn của ước lượng gấp LBS (chẩn đoán T02 (b)/(d)): dải khớp trộn hai affine bằng
+/// smoothstep (dốc nhất `1,5/(2b)`), mép lõm cách khớp `r` bị gấp khi `tan(Δ/2) > b/(1,5·r)`.
+pub const TURN_GATE_SLOPE: f64 = 1.5;
+
+/// Cổng chênh gập của tranh `d` tại khớp `joint`: `(góc quay giữa hai khung trên canvas, giới hạn
+/// Δ = 2·atan(b / (1,5·r)))`, với `b` dải khớp của lưới ([`super::mesh::joint_band`]) và `r` khoảng
+/// từ mốc khớp tới mẫu nét ngoài gần nhất (bề dày chi ở khớp, [`super::mesh::limb_radius`]). Vượt giới hạn, bộ biến dạng gấp lưới (lật tam giác, nét gãy) thay vì uốn tranh,
+/// nên tranh coi như không phủ tư thế đó. `None` khi tranh không có cặp khung nối ở `joint` hoặc
+/// không có nét ngoài.
+pub fn turn_gate(d: &Drawing, joint: &str) -> Option<(f64, f64)> {
+    let bone_at = |id: &str| d.landmark(id).and_then(|l| l.bone.clone());
+    let fi = d.frames.iter().find(|f| bone_at(&f.axis).as_deref() == Some(joint))?;
+    let fj = d
+        .frames
+        .iter()
+        .find(|f| bone_at(&f.origin).as_deref() == Some(joint) && f.origin == fi.axis)?;
+    let (o, j, x) = (
+        d.landmark(&fi.origin)?.position,
+        d.landmark(&fi.axis)?.position,
+        d.landmark(&fj.axis)?.position,
+    );
+    let turn = signed_turn(o, j, x)?;
+    let li = super::curve::dist(o, j);
+    let lj = super::curve::dist(j, x);
+    let r = super::mesh::limb_radius(d, j)?;
+    let b = super::mesh::joint_band(li, lj, Some(r));
+    if !(r > 1e-6 && b > 0.0) {
+        return None;
+    }
+    Some((turn, 2.0 * (b / (TURN_GATE_SLOPE * r)).atan().to_degrees()))
+}
+
 /// Trạng thái nắm theo socket của thực thể: socket ở một đầu của tiếp xúc khóa đang hoạt động.
 pub fn grip_states(frame: &ShotFrame, entity: &str) -> BTreeMap<String, bool> {
     let mut out = BTreeMap::new();
@@ -337,6 +396,8 @@ struct Subject<'a> {
     joints: BTreeMap<String, f64>,
     /// Góc gập có dấu trên ảnh (độ), xem [`bend_angles`].
     bends: BTreeMap<String, f64>,
+    /// Góc quay có dấu đầy đủ `(−180°, 180°]` giữa hai đoạn xương trên ảnh, xem [`bend_turns`].
+    turns: BTreeMap<String, f64>,
     grips: BTreeMap<String, bool>,
 }
 
@@ -358,6 +419,7 @@ fn subjects<'a>(lib: &'a Library, take: &Take, frame: &ShotFrame) -> Vec<Subject
                 .collect(),
             joints: joint_angles(c, a),
             bends: bend_angles(c, a),
+            turns: bend_turns(c, a),
             grips: grip_states(frame, &a.id),
         });
     }
@@ -382,6 +444,7 @@ fn subjects<'a>(lib: &'a Library, take: &Take, frame: &ShotFrame) -> Vec<Subject
             angles,
             joints: BTreeMap::new(),
             bends: BTreeMap::new(),
+            turns: BTreeMap::new(),
             grips: grip_states(frame, &p.id),
         });
     }
@@ -468,6 +531,19 @@ fn pose_fit(d: &Drawing, s: &Subject, margin: f64, mirrored: bool) -> (bool, boo
         };
         if angle < &(p.angle_deg[0] - margin) || angle > &(p.angle_deg[1] + margin) {
             return (false, true);
+        }
+        // Cổng chênh gập: tranh bị ép xoay quá giới hạn của bộ biến dạng thì không phủ tư thế.
+        if let (Some(turn), Some((canvas, limit))) = (s.turns.get(&p.joint), turn_gate(d, &p.joint)) {
+            let want = if mirrored { -canvas } else { canvas };
+            let mut delta = (turn - want) % 360.0;
+            if delta > 180.0 {
+                delta -= 360.0;
+            } else if delta < -180.0 {
+                delta += 360.0;
+            }
+            if delta.abs() > limit + margin {
+                return (false, true);
+            }
         }
         if let (Some(sign), Some(bend)) = (p.bend_sign, s.bends.get(&p.joint)) {
             let want = if mirrored { -sign } else { sign };
@@ -1275,6 +1351,7 @@ mod tests {
             angles: Vec::new(),
             joints: [(pd.joint.clone(), mid)].into_iter().collect(),
             bends: [(pd.joint.clone(), bend)].into_iter().collect(),
+            turns: BTreeMap::new(),
             grips: BTreeMap::new(),
         };
         let same = subject(sign * 40.0);

@@ -537,3 +537,49 @@ fn review_m2_layer_rule_only_sanctions_its_own_layers() {
     let sanctioned = with_rules(&[("head", "hand.R"), ("head", "arm.R")], "rule-hair");
     assert_eq!(hair_conflicts(&sanctioned), 0);
 }
+
+/// Màu áo tràn ra ngoài nét ở đầu ống tay (dữ liệu ống tay cũ: mảng tô khép bằng cạnh không nét,
+/// lòng bàn tay hẹp không che): `FILL_EDGE_UNINKED` bắt ở cả hai tỷ lệ và hai cảnh. Dữ liệu sạch
+/// (ống tay khép bằng nét ngoài, lòng bàn tay chạm đầu ống) không báo ở vùng tay/bàn tay.
+#[test]
+fn uninked_cuff_fill_is_caught_and_clean_cuff_is_not_flagged() {
+
+    let uninked = |run: &Run| -> Vec<Issue> {
+        run.results
+            .iter()
+            .flat_map(|r| r.issues.iter())
+            .filter(|i| i.code == codes::FILL_EDGE_UNINKED)
+            .cloned()
+            .collect()
+    };
+    let on_arm = |i: &Issue| i.ids.iter().any(|x| x.starts_with("arm.") || x.starts_with("hand."));
+    for p in [Proportions::ink_tall(), Proportions::chibi()] {
+        let clean = render(
+            &t02(&p, &ElbowOptions::default(), &ArtFaults::default(), &format!("cuff-ok-{}", p.name)),
+            "elbow-3q",
+            Some(&[0, 36, 47]),
+            default_threads(),
+        );
+        let ink = clean.results.iter().find(|r| r.name == checks::INK_CONTINUITY).unwrap();
+        let m = ink.metrics.iter().find(|m| m.name == "fill.uninkedRunW").expect("đo mép tô");
+        assert!(m.samples == 3, "{m:?}");
+        let arm: Vec<_> = uninked(&clean).into_iter().filter(|i| on_arm(i)).collect();
+        assert!(arm.is_empty(), "{} {arm:#?}", p.name);
+        let faults = ArtFaults {
+            open_cuff: true,
+            ..ArtFaults::default()
+        };
+        let bad = render(
+            &t02(&p, &ElbowOptions::default(), &faults, &format!("cuff-bad-{}", p.name)),
+            "elbow-3q",
+            Some(&[0, 36, 47]),
+            default_threads(),
+        );
+        let hits: Vec<_> = uninked(&bad).into_iter().filter(|i| on_arm(i)).collect();
+        assert!(!hits.is_empty(), "{} đầu ống tay hở phải bị bắt", p.name);
+        let i = &hits[0];
+        assert_eq!(i.severity, studio_hybrid::issue::Severity::Review);
+        assert!(i.ids.iter().any(|x| x == "arm.R"), "{:?}", i.ids);
+        assert!(i.evidence[0].contains("runW="), "{:?}", i.evidence);
+    }
+}

@@ -37,7 +37,7 @@ bằng mắt; ảnh nào được "xem" đều do mô hình xem và ghi rõ như
 | Cổng M1 | Hình học T01 và T03 đạt trên hai tỷ lệ | PASS | mục 2 |
 | Cổng M1 | Hộp và lịch nắm đúng qua cú cắt sau khung 39 | PASS | `box_and_grip_schedule_are_identical_across_the_cut_regardless_of_shot`; CLI `CUT_CONTINUITY VALIDATED` |
 | Cổng M1 | Phân biệt quá tầm / pole gần suy biến / nhả sai khung / trượt tích lũy / xuyên / đi lùi | PASS (cả hai tỷ lệ) | mục 3; trượt tích lũy hiện cả ở chế độ mặc định dưới dạng ghi chú `AUTHORED_FOOT_DRIFT` |
-| Cổng M1 | Phép chiếu khớp **Blender thật** trong 1 px ở 1080p | PASS (2026-12-09) | Blender 4.2.23 LTS. T03 phối cảnh: tall tối đa 1,08·10⁻³ px, chibi 1,40·10⁻³ px (1062 mốc×góc mỗi tỷ lệ). T01 trực giao có lia: tall 8,9·10⁻⁵ px, chibi 8,0·10⁻⁵ px (192 mỗi tỷ lệ). 4 ca cài lỗi (Y↔Z, lật X, thứ tự quaternion, lệch một khung) đều TRƯỢT đúng qua Blender thật. `M1-blender.md` |
+| Cổng M1 | Phép chiếu khớp **Blender thật** trong 1 px ở 1080p | PASS (2026-12-09) | Blender 4.2.23 LTS. T03 phối cảnh: tall tối đa 1,08·10⁻³ px, chibi 1,43·10⁻³ px (1098 mốc×góc mỗi tỷ lệ; tạo lại 2026-12-09 sau sửa cổ tay, xem `M1-blender.md`). T01 trực giao có lia: tall 8,9·10⁻⁵ px, chibi 8,0·10⁻⁵ px (192 mỗi tỷ lệ). 4 ca cài lỗi (Y↔Z, lật X, thứ tự quaternion, lệch một khung) đều TRƯỢT đúng qua Blender thật. `M1-blender.md` |
 | **Cổng M1** | | **ĐẠT** (máy) | hình học T01/T03 hai tỷ lệ, cú cắt, phân biệt ca sai, Blender ≤ 1 px đều PASS. Còn NOT_RUN ngoài điều kiện cổng: EXPOSURE_ANCHOR (cần tranh — M2), người duyệt ảnh |
 | E01 | Đọc–ghi–đọc lại không đổi nghĩa | PASS | `store.rs`, `contract.rs`, `correctness.rs`; lời giải: `solution_round_trips_through_json` |
 | E03 | Sát thẳng, quá gần, quá xa, đối xứng, đổi camera | PASS | `solve::tests` |
@@ -64,22 +64,30 @@ hybrid preview --size 1920x1080` trên fixture CLI (cùng số). n = số mẫu;
 | Sai mốc trụ khai báo, ngang (m) | 5 mm | 1,57e-16 / 1,57e-16 / 0 | 5,55e-17 / 5,55e-17 / 0 | 2,62e-16 / 2,24e-16 / 78 | 2,22e-16 / 1,24e-16 / 90 |
 | Nhảy tại biên pha liền nhau (m) | 5 mm | không có biên (n = 0) | không có biên (n = 0) | 1,89e-16 / 1,89e-16 / 98 (n = 15) | 1,24e-16 / 1,24e-16 / 24 (n = 15) |
 | Trôi của chuyển động dựng (m, ghi chú) | 5 mm | 0 / 0 / 0 | 0 / 0 / 0 | 3,38e-16 / 2,44e-16 / 89 | 2,23e-16 / 1,34e-16 / 90 |
-| Vị trí nắm (m) | ≤ 0,005H, hiệu lực 5 mm | 7,02e-16 / 4,63e-16 / 26 | 2,34e-16 / 1,70e-16 / 17 | — (không có nắm) | — |
-| Góc nắm (°) | ≤ 5° | 2,60e-14 / 1,91e-14 / 23 | 2,91e-14 / 2,09e-14 / 22 | — | — |
-| Gia tốc khi bắt đầu nắm (m/khung²) | ≤ 0,005H (8,25 / 5,5 mm) | 4,68e-3 / — / 36 (n = 1) | 2,02e-3 / — / 36 | — | — |
-| Gia tốc khi nhả (m/khung²) | ≤ 0,005H | 2,06e-3 / — / 48 | 8,90e-4 / — / 48 | — | — |
-| Đổi nguồn vật: vị trí (m) / góc (°) | 1 mm / 1° | 2,04e-16 / 1,71e-14, khung 48 | 1,35e-16 / 9,14e-15, khung 48 | — | — |
+| Vị trí nắm (m) | ≤ 0,005H, hiệu lực 5 mm | 7,05e-16 / 6,03e-16 / 15 | 3,31e-16 / 1,90e-16 / 62 | — (không có nắm) | — |
+| Góc nắm (°) | ≤ 5° | 2,34e-14 / 2,04e-14 / 33 | 2,42e-14 / 1,96e-14 / 27 |
+| Cổ tay: góc gập/lệch 3D (°) — JOINT_LIMITS (mới 2026-12-09) | trong giới hạn rig (gập [−70, 80], lệch [−35, 20], xoắn ±5; cẳng tay ±85), vượt = 0 | 11,56 / 11,44 / 16, vượt 0 | 3,77 / 2,76 / 57, vượt 0 | — | — |
+| Gia tốc khi bắt đầu nắm (m/khung²) | ≤ 0,005H (8,25 / 5,5 mm) | 4,47e-3 / — / 36 (n = 1) | 2,08e-3 / — / 36 | — | — |
+| Gia tốc khi nhả (m/khung²) | ≤ 0,005H | 2,21e-3 / — / 48 | 9,15e-4 / — / 48 | — | — |
+| Đổi nguồn vật: vị trí (m) / góc (°) | 1 mm / 1° | 2,44e-16 / 1,31e-14, khung 48 | 2,84e-17 / 1,31e-14, khung 48 | — | — |
 | Xuyên: bàn chân – mặt đỡ (m) | ≤ 0,003H (4,95 / 3,3 mm) | 4,16e-17 / 4,16e-17 / 0 | 1,39e-17 / 1,39e-17 / 0 | 1,53e-16 / 9,71e-17 / 39 | 6,94e-17 / 5,55e-17 / 30 |
 | Xuyên: vật – mặt đỡ (m) | ≤ 0,003H | 0 / 0 / 0 | 0 / 0 / 0 | — | — |
 | Xuyên: cặp tay – vật mặc định (m) | ≤ 0,003H | 0 / 0 / 0 (n = 276) | 0 / 0 / 0 (n = 276) | — | — |
 | Sai hướng đi (°) | 45° | NOT_RUN (đứng yên) | NOT_RUN | 8,54e-7 / 8,54e-7 / 7 | 8,54e-7 / 8,54e-7 / 7 |
 | Mốc trên ảnh: điểm nắm (px, 1080p) | ≤ max(1 px, 0,003h) = 2,95 px | 7,19e-13 / 7,19e-13 / 40 | 2,54e-13 / 1,61e-13 / 21 | — | — |
-| Mốc trên ảnh: Rust ↔ tham chiếu Python (px) | ≤ 1 px | 4,55e-13 / 4,55e-13 | 1,16e-12 / 9,87e-13 | — | — |
-| Mốc trên ảnh: Rust ↔ Blender thật (px) | ≤ 1 px | 1,08e-3 / 1,00e-3 | 1,40e-3 / 1,37e-3 | 8,9e-5 / 8,0e-5 | 8,0e-5 / 7,5e-5 |
+| Mốc trên ảnh: Rust ↔ tham chiếu Python (px) | ≤ 1 px | 4,55e-13 / 3,98e-13 | 1,16e-12 / 9,37e-13 | — | — |
+| Mốc trên ảnh: Rust ↔ Blender thật (px) | ≤ 1 px | 1,08e-3 / 1,00e-3 | 1,43e-3 / 1,37e-3 | 8,9e-5 / 8,0e-5 | 8,0e-5 / 7,5e-5 |
 
 Các số rất nhỏ (10⁻¹⁶–10⁻¹³) là sai số dấu phẩy động: các ràng buộc được giải chính xác, không phải
 gần đúng. Cảnh T01 không có vật hay nắm nên các phép kiểm nắm/đổi nguồn/vật lơ lửng của T01 là
 `NOT_RUN` (không phải VALIDATED).
+
+**Tạo lại số T03 ngày 2026-12-09.** Lý do: dữ liệu nắm cũ ép bàn tay chĩa thẳng xuống, cổ tay gập
+95–116° mà không phép kiểm nào bắt. Đã thêm giới hạn cổ tay/cẳng tay vào rig, phép kiểm
+`JOINT_LIMITS` (chặn, `JOINT_LIMIT_EXCEEDED`) và mã vô nghiệm `IK_ORIENTATION_LIMIT`; T03 đặt lòng tay
+áp mặt trước hộp, ngón theo cẳng tay. Các hàng T03 ở trên (vị trí/góc nắm, gia tốc, đổi nguồn,
+Rust↔Python, Rust↔Blender, cổ tay) là số đo lại sau sửa; ngưỡng không đổi. Hàng "điểm nắm trên ảnh"
+chưa đo lại riêng cho bảng này (test CLI vẫn qua cổng max(1 px, 0,003h)).
 
 ## 3. Ca cài lỗi → mã
 
@@ -92,6 +100,8 @@ Mọi ca chạy trên CẢ HAI tỷ lệ trừ khi ghi khác. Cột "Test" là t
 | Hộp nhảy tại biên đổi nguồn 48 | `DRIVER_JUMP` | DRIVER_CONTINUITY | như trên |
 | Pole gần suy biến | `IK_POLE_DEGENERATE` (ghi chú), không `BEND_FLIP` | IK_REACH | như trên |
 | Tay nhảy khi BẮT ĐẦU nắm (khóa approach lệch 5 cm) | `CONTACT_ENGAGE_JUMP`, khung 36 | CONTACT_RESIDUAL | `grip_engage_pop_is_caught_on_both_proportions` |
+| Dữ liệu nắm cũ: bàn tay chĩa xuống (cổ tay 110–116°) | `JOINT_LIMIT_EXCEEDED` (chặn, ids `[take, actor, wrist.X]`, vượt 66°) + `IK_ORIENTATION_LIMIT` (IK_REACH `INFEASIBLE`) | JOINT_LIMITS, IK_REACH | `wrists_stay_within_anatomical_limits_and_the_broken_wrist_is_caught` |
+| Tay khóa hướng nhưng rig không khai giới hạn cổ tay | JOINT_LIMITS `NOT_RUN` (không báo đạt) | JOINT_LIMITS | `locked_hand_without_wrist_limit_is_not_run_not_validated` |
 | Tay xuyên hộp 4 cm (không khai báo cặp cấm) | `PENETRATION` ids `[take, minh, arm_left, box]` | NON_PENETRATION | `hand_through_box_is_caught_without_configured_pairs` |
 | Cặp cấm khai báo bị xuyên | `PENETRATION` | NON_PENETRATION | `forbidden_pairs_are_measured` |
 | Vật chôn sâu > 0,25H dưới sàn | MỘT `PENETRATION` khung 0 (không `PROP_FLOATING`, không "inf") | NON_PENETRATION | `deeply_buried_prop_is_penetration_not_floating` (ink_tall) |

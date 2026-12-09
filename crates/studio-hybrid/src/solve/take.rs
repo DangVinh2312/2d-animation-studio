@@ -65,7 +65,7 @@ pub const HIP_MARGIN: f64 = 1e-6;
 
 /// Phiên bản thuật toán của bộ giải take; đổi khi lời giải của cùng đầu vào có thể đổi. Ghi vào
 /// khóa cache để lời giải cũ không bị dùng nhầm.
-pub const SOLVER_VERSION: &str = "studio-hybrid/solve@2";
+pub const SOLVER_VERSION: &str = "studio-hybrid/solve@3";
 
 /// Tùy chọn của bộ giải take.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -1514,6 +1514,23 @@ impl<'a> Scene<'a> {
                     out.push(FrameIssue {
                         issue: issue.id(track.id.as_str()),
                         value: 0.0,
+                    });
+                }
+                // Hướng đích bắt cổ tay/cẳng tay vượt giới hạn: không kẹp, báo vô nghiệm.
+                for (joint, m) in &sol.limit_excess {
+                    out.push(FrameIssue {
+                        issue: Issue::block(
+                            codes::IK_ORIENTATION_LIMIT,
+                            "Hướng đích bắt khớp vượt giới hạn khai báo; bộ giải không kẹp",
+                        )
+                        .ids([goal.constraint.as_str(), super::ik::chain_name(chain)])
+                        .id(track.id.as_str())
+                        .id(joint.as_str())
+                        .evidence(format!(
+                            "flexDeg={:.2} devDeg={:.2} twistDeg={:.2} overDeg={:.2}",
+                            m.flex_deg, m.dev_deg, m.twist_deg, m.over_deg
+                        )),
+                        value: m.over_deg,
                     });
                 }
                 blend_into(&mut work.pose, rig, &sol, goal.weight);

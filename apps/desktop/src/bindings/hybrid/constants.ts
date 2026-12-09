@@ -109,9 +109,11 @@ export const ISSUE_CODES = [
   "IK_JOINT_LIMIT",
   "IK_POLE_DEGENERATE",
   "IK_BRANCH_HELD",
+  "IK_ORIENTATION_LIMIT",
   "BONE_STRETCH",
   "BEND_FLIP",
   "FLEX_OUT_OF_RANGE",
+  "JOINT_LIMIT_EXCEEDED",
   "FOOT_SLIDE",
   "SUPPORT_WRONG_FOOT",
   "AUTHORED_FOOT_DRIFT",
@@ -175,6 +177,8 @@ export const ISSUE_CODES = [
   "INK_BOIL",
   "LAYER_ORDER_DEPTH_CONFLICT",
   "IMAGE_ANCHOR_ERROR",
+  "HAND_AXIS_MISMATCH",
+  "FILL_EDGE_UNINKED",
   "ALPHA_FRINGE",
   "INK_TOO_THIN",
   "CORRECTIVE_NOT_APPROVED",
@@ -211,6 +215,7 @@ export const STATIC_CHECKS = [
 /** Phép kiểm cần bộ giải, camera hoặc renderer; `NOT_RUN` cho tới khi có kết quả thật. */
 export const DEFERRED_CHECKS = [
   "IK_REACH",
+  "JOINT_LIMITS",
   "FOOT_LOCK",
   "CONTACT_RESIDUAL",
   "DRIVER_CONTINUITY",

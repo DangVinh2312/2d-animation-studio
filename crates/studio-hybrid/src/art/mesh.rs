@@ -23,6 +23,44 @@ use crate::model::{BoneWeight, DeformMesh, Drawing, MeshVertex};
 
 /// Tỷ lệ bề rộng dải khớp so với đoạn khung ngắn hơn.
 pub const JOINT_BAND_RATIO: f64 = 0.3;
+/// Dải khớp tối thiểu theo bề dày chi ở khớp: `b ≥ κ·r` (I1). Smoothstep dốc nhất `1,5/(2b)` nên
+/// mép lõm cách khớp `r` gấp khi `tan(θ/2) > b/(1,5·r)`: chỉ tỷ lệ theo độ dài xương thì chi mập
+/// (chibi, `r/b ≈ 1`) gấp từ ~65° gập trên ảnh (chẩn đoán T02 (d)).
+pub const JOINT_BAND_RADIUS_K: f64 = 2.0;
+/// Trần của dải khớp (phần đoạn khung ngắn hơn), để dải không phủ quá nửa xương.
+pub const JOINT_BAND_MAX_RATIO: f64 = 0.5;
+
+/// Dải khớp bị chặn theo khoảng cách tới khớp (I1): trong `JOINT_BAND_REACH[0]·b` trộn đầy đủ,
+/// ngoài `JOINT_BAND_REACH[1]·b` về trọng số cứng của khung gần nhất, giữa hai mức chuyển
+/// smoothstep. Dải song song `|s| < b` không chặn thì ở tranh vẽ sẵn gập sâu (phân giác gần vuông
+/// góc cẳng tay) phủ gần hết cẳng tay, kéo cả mốc cổ tay theo trộn hai affine (chẩn đoán A2).
+/// `b ≤ 0,5·L` nên `2b ≤ L`: mốc ở đầu kia của xương luôn ngoài dải.
+pub const JOINT_BAND_REACH: [f64; 2] = [1.2, 2.0];
+
+/// Bề rộng dải khớp `b` từ độ dài hai khung kề và bề dày chi `r` ở khớp (nếu đo được):
+/// `min(max(0,3·L, κ·r), 0,5·L)`, `L` là đoạn ngắn hơn.
+pub fn joint_band(li: f64, lj: f64, r: Option<f64>) -> f64 {
+    let l = li.min(lj);
+    let base = JOINT_BAND_RATIO * l;
+    match r {
+        Some(r) if r.is_finite() && r > 0.0 => base.max(JOINT_BAND_RADIUS_K * r).min(JOINT_BAND_MAX_RATIO * l),
+        _ => base,
+    }
+}
+
+/// Bề dày chi ở mốc `p` của tranh: khoảng từ `p` tới mẫu nét ngoài gần nhất (`None` khi tranh
+/// không có nét ngoài).
+pub fn limb_radius(d: &Drawing, p: P2) -> Option<f64> {
+    let step = sample_step(d);
+    let r = d
+        .strokes
+        .iter()
+        .filter(|s| s.role == crate::model::StrokeRole::Outer)
+        .flat_map(|s| curve::sample_stroke(s, step).points)
+        .map(|q| curve::dist(q, p))
+        .fold(f64::INFINITY, f64::min);
+    r.is_finite().then_some(r)
+}
 
 struct FrameSeg {
     bone: String,
@@ -30,6 +68,8 @@ struct FrameSeg {
     axis_id: String,
     o: P2,
     x: P2,
+    /// Bề dày chi ở mốc trục (khớp nối sang khung sau), xem [`limb_radius`].
+    axis_r: Option<f64>,
 }
 
 fn frame_segments(d: &Drawing) -> Result<Vec<FrameSeg>, Issue> {
@@ -70,6 +110,7 @@ fn frame_segments(d: &Drawing) -> Result<Vec<FrameSeg>, Issue> {
             axis_id: f.axis.clone(),
             o: o.position,
             x: x.position,
+            axis_r: limb_radius(d, x.position),
         });
     }
     Ok(out)
@@ -104,7 +145,7 @@ fn weights_with(frames: &[FrameSeg], p: P2) -> Vec<BoneWeight> {
             }
             let joint = fi.x;
             let (li, lj) = (curve::dist(fi.x, fi.o), curve::dist(fj.x, fj.o));
-            let b = JOINT_BAND_RATIO * li.min(lj);
+            let b = joint_band(li, lj, fi.axis_r);
             let ui = curve::scale(curve::sub(fi.x, fi.o), 1.0 / li);
             let uj = curve::scale(curve::sub(fj.x, fj.o), 1.0 / lj);
             let bis = curve::add(ui, uj);
@@ -114,7 +155,11 @@ fn weights_with(frames: &[FrameSeg], p: P2) -> Vec<BoneWeight> {
                 uj
             };
             let s = curve::dot(curve::sub(p, joint), dir);
-            if s.abs() < b && blend.is_none_or(|(bs, ..)| s.abs() < bs.abs()) {
+            let reach = curve::dist(p, joint) / b;
+            if s.abs() < b
+                && reach < JOINT_BAND_REACH[1]
+                && blend.is_none_or(|(bs, ..)| s.abs() < bs.abs())
+            {
                 blend = Some((s, i, j, b));
             }
             // Quá đầu khớp của khung gần nhất: lấy theo phía phân giác.
@@ -134,7 +179,14 @@ fn weights_with(frames: &[FrameSeg], p: P2) -> Vec<BoneWeight> {
     }
     match blend {
         Some((s, i, j, b)) => {
-            let wj = smoothstep((s + b) / (2.0 * b));
+            let mut wj = smoothstep((s + b) / (2.0 * b));
+            // Chặn theo khoảng cách tới khớp: về trọng số cứng của khung gần nhất.
+            let joint = frames[i].x;
+            let reach = curve::dist(p, joint) / b;
+            let keep = 1.0
+                - smoothstep((reach - JOINT_BAND_REACH[0]) / (JOINT_BAND_REACH[1] - JOINT_BAND_REACH[0]));
+            let hard = if star == j { 1.0 } else { 0.0 };
+            wj = hard + (wj - hard) * keep;
             let wi = 1.0 - wj;
             let mut out = Vec::new();
             if frames[i].bone == frames[j].bone {

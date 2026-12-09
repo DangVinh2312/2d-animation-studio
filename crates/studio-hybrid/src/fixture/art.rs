@@ -39,9 +39,19 @@ const KAPPA: f64 = 0.552_284_749_830_793_4;
 const MARGIN: f64 = 40.0;
 /// Góc gập khuỷu của tranh gập sâu (độ).
 pub const BENT_ELBOW_DEG: f64 = 125.0;
+/// Góc gập khuỷu của tranh gập vừa (độ). Tranh duỗi chỉ phủ `[0, 55]`: LBS gấp mép lõm của khuỷu
+/// khi tranh duỗi bị ép gập quá xa (chẩn đoán T02 (d)), nên mức "gập vừa" (SPEC: khuỷu duỗi, gập
+/// vừa, gập sâu) phủ `[45, 105]`.
+pub const MID_ELBOW_DEG: f64 = 65.0;
 /// Yaw tâm của góc 3/4 và góc nghiêng (độ, phía máy bên phải cơ thể; bên trái đổi dấu).
 pub const Q_YAW_DEG: f64 = 35.0;
 pub const SIDE_YAW_DEG: f64 = 90.0;
+/// Cạnh ô lưới tự động của bộ tranh thử (pixel canvas). 12 → 6 (I1): dải khớp theo bề dày chi
+/// rộng hơn, mốc khớp nội suy tuyến tính trong một ô 12 px giữa hai affine lệch nhau lệch tới
+/// 2–4 px; sai số tỷ lệ với bình phương cạnh ô (chẩn đoán T02 (b3): ô 6 → ~0,5 px).
+pub const MESH_CELL_PX: f64 = 6.0;
+/// Đầu ống tay áo lùi khỏi cổ tay (phần của chiều dài cẳng tay).
+pub const CUFF_BACK: f64 = 0.12;
 /// Ghi chú chung của tranh thử.
 pub const TEST_ART_NOTE: &str = "Tranh thử do dự án sở hữu, chưa duyệt mỹ thuật";
 
@@ -114,6 +124,10 @@ pub struct ArtFaults {
     /// Nét `outer` `sleeve.seam` cắt ngang tay áo ngay tại khuỷu của tay gần duỗi (khớp lộ:
     /// `JOINT_SEAM` trên hình cuối).
     pub exposed_joint: bool,
+    /// Dữ liệu ống tay cũ (trước sửa I1): mảng tô tay áo chạy tới tận cổ tay và khép bằng cạnh
+    /// thẳng không có nét, nét `cuff` là nét trong lùi vào; lòng bàn tay không chìm tới cổ tay áo.
+    /// Màu áo lộ ra ngoài nét ở đầu ống (`FILL_EDGE_UNINKED` trên hình cuối).
+    pub open_cuff: bool,
 }
 
 /// Một nhân vật trong bộ tranh và phía của máy so với cơ thể.
@@ -240,8 +254,8 @@ pub fn art_views(c: &Character, camera_side: BodySide, asset: &DocRef) -> Vec<Vi
     let body = [-25.0, 35.0];
     let arm = [-75.0, 75.0];
     vec![
-        view("body.q", ViewSpace::Body, [15.0, 55.0], body, &["legs", "torso"]),
-        view("body.side", ViewSpace::Body, [55.0, 125.0], body, &["legs", "torso"]),
+        view("body.q", ViewSpace::Body, [15.0, 55.0], body, &["leg.L", "leg.R", "torso"]),
+        view("body.side", ViewSpace::Body, [55.0, 125.0], body, &["leg.L", "leg.R", "torso"]),
         view("head.q", ViewSpace::Head, [15.0, 55.0], body, &["head"]),
         view("head.side", ViewSpace::Head, [55.0, 125.0], body, &["head"]),
         view("arm.R.q", ViewSpace::ArmRight, [-40.0, 55.0], arm, &["arm.R", "hand.R"]),
@@ -673,10 +687,15 @@ fn arm_region(x: &Ctx, side: BodySide, near_straight: bool) -> Result<RegionArt,
     r.layers.push(LayerArt::fill("sleeve", &format!("sleeve.{sx}"), 1));
     let name = |sgn: f64| if (sgn > 0.0) == plus_front { "front" } else { "back" };
     let mut sides: BTreeMap<i32, (Stroke, Stroke)> = BTreeMap::new();
+    // Cổ tay áo: đầu ống lùi 0,12·|cổ tay − khuỷu| khỏi cổ tay (phần cổ tay giữa ống và lòng bàn
+    // tay thuộc tranh bàn tay). Dữ liệu cũ (`open_cuff`) cho mảng tô chạy tới tận cổ tay.
+    let cw = sub(w, mul(u2, CUFF_BACK * curve::dist(w, e)));
+    let open_cuff = x.faults.open_cuff;
+    let end = if open_cuff { w } else { cw };
     for sgn in [1.0, -1.0] {
         let a0 = add(s, mul(n1, ru * sgn));
         let a1 = add(e, mul(nb, re * sgn));
-        let a2 = add(w, mul(n2, rf * sgn));
+        let a2 = add(end, mul(n2, rf * sgn));
         let l1 = curve::dist(a0, a1);
         let l2 = curve::dist(a1, a2);
         let mut upper = stroke(
@@ -741,12 +760,58 @@ fn arm_region(x: &Ctx, side: BodySide, near_straight: bool) -> Result<RegionArt,
         ],
         false,
     );
-    // Hình tô: nắp → cạnh dương → cổ tay → cạnh âm ngược.
+    // Đầu ống tay: nét ngoài khép từ cạnh dương sang cạnh âm, hơi phồng về phía bàn tay; mảng tô
+    // dừng đúng ở nét này (biên kín, SPEC 424). Dữ liệu cũ: nét trong lùi vào, mép tô không nét.
+    let cuff = if open_cuff {
+        let mut c = stroke(
+            "cuff",
+            "sleeve",
+            StrokeRole::Inner,
+            vec![
+                pt(add(cw, mul(n2, rf * 0.92)), wi),
+                pt(add(cw, mul(u2, rf * 0.15)), wi),
+                pt(sub(cw, mul(n2, rf * 0.92)), wi),
+            ],
+            false,
+        );
+        c.class = Some("cuff".into());
+        c
+    } else {
+        let (cp, cm) = (add(cw, mul(n2, rf)), sub(cw, mul(n2, rf)));
+        let mid = add(cw, mul(u2, rf * 0.15));
+        let mut c = stroke(
+            "cuff",
+            "sleeve",
+            StrokeRole::Outer,
+            vec![
+                StrokePoint {
+                    handle_out: Some(add(cp, mul(u2, rf * 0.1))),
+                    ..pt(cp, wo)
+                },
+                StrokePoint {
+                    handle_in: Some(add(mid, mul(n2, rf * 0.5))),
+                    handle_out: Some(sub(mid, mul(n2, rf * 0.5))),
+                    ..pt(mid, wo)
+                },
+                StrokePoint {
+                    handle_in: Some(add(cm, mul(u2, rf * 0.1))),
+                    ..pt(cm, wo)
+                },
+            ],
+            false,
+        );
+        c.anchors = vec![wr.clone()];
+        c
+    };
+    // Hình tô: nắp → cạnh dương → (đầu ống) → cạnh âm ngược.
     let (pu, pl) = &sides[&1];
     let (mu, ml) = &sides[&-1];
     let mut poly = samples(&cap);
     poly.extend(samples(pu));
     poly.extend(samples(pl));
+    if !open_cuff {
+        poly.extend(samples(&cuff));
+    }
     let mut back: Vec<P2> = samples(mu);
     back.extend(samples(ml));
     back.reverse();
@@ -783,20 +848,11 @@ fn arm_region(x: &Ctx, side: BodySide, near_straight: bool) -> Result<RegionArt,
             JoinKind::Smooth,
         );
     }
-    // Cổ tay áo.
-    let cw = sub(w, mul(u2, 0.12 * curve::dist(w, e)));
-    let mut cuff = stroke(
-        "cuff",
-        "sleeve",
-        StrokeRole::Inner,
-        vec![
-            pt(add(cw, mul(n2, rf * 0.92)), wi),
-            pt(add(cw, mul(u2, rf * 0.15)), wi),
-            pt(sub(cw, mul(n2, rf * 0.92)), wi),
-        ],
-        false,
-    );
-    cuff.class = Some("cuff".into());
+    if !open_cuff {
+        // Góc nhọn có chủ ý giữa cạnh ống tay và nét đầu ống.
+        r.join("cuff.plus", (&pl.id, EndKind::End), ("cuff", EndKind::Start), JoinKind::Corner);
+        r.join("cuff.minus", (&ml.id, EndKind::End), ("cuff", EndKind::End), JoinKind::Corner);
+    }
     // Nếp gấp ở mặt sau khuỷu.
     let sb = if plus_front { -1.0 } else { 1.0 };
     let pb1 = add(e, mul(nb, re * sb));
@@ -853,6 +909,11 @@ fn hand_region(x: &Ctx, side: BodySide, grip: bool) -> Result<RegionArt, Issue> 
     let n = j(u);
     let h = curve::dist(w, g).max(1.0);
     let pw = 0.42 * h * x.look.girth();
+    // Cổ tay lộ giữa đầu ống tay áo và lòng bàn tay: lòng bàn tay kéo về tới đúng đầu ống (lùi
+    // `CUFF_BACK`·cẳng tay; dữ liệu cũ dừng ở −0,05·h), có viền, nên chỗ nối không lộ nền.
+    let fore = curve::dist(w, x.p(&format!("elbow.{sx}"))?);
+    let back = if x.faults.open_cuff { -0.05 } else { -(CUFF_BACK * fore) / h };
+    let half = 0.7;
     let wo = x.look.outer_w();
     let (_, _, _, skin) = colors(&x.c.id);
     let mut r = RegionArt::default();
@@ -860,13 +921,13 @@ fn hand_region(x: &Ctx, side: BodySide, grip: bool) -> Result<RegionArt, Issue> 
     r.layers.push(LayerArt::fill("fingers", "fingers.front", 2));
     let at = |a: f64, b: f64| add(add(w, mul(u, a * h)), mul(n, b * pw));
     let palm = vec![
-        at(-0.05, 0.7),
+        at(back, half),
         at(0.35, 0.95),
         at(1.15, 1.0),
         at(1.2, 0.0),
         at(1.15, -1.0),
         at(0.35, -0.95),
-        at(-0.05, -0.7),
+        at(back, -half),
     ];
     r.layer("palm").paint(palm.clone(), skin);
     r.layer("palm").mask = Some(palm.clone());
@@ -951,13 +1012,15 @@ fn torso_region(x: &Ctx) -> Result<RegionArt, Issue> {
     Ok(r)
 }
 
-fn legs_region(x: &Ctx) -> Result<RegionArt, Issue> {
+/// Một chân (hông → gối → cổ chân, bàn chân theo khung gối): lớp `pants`, nét `leg.X.outline`,
+/// khung của chính chân đó.
+fn leg_region(x: &Ctx, side: BodySide) -> Result<RegionArt, Issue> {
     let s = x.s * x.look.girth();
     let (_, pants, ..) = colors(&x.c.id);
     let mut r = RegionArt::default();
     r.layers.push(LayerArt::fill("pants", "pants", 1));
     let mut all = Vec::new();
-    for side in [BodySide::Left, BodySide::Right] {
+    {
         let sx = side.suffix();
         let mut pts = Vec::new();
         for (j, half) in [("hip", 0.075), ("knee", 0.055), ("ankle", 0.045)] {
@@ -980,14 +1043,13 @@ fn legs_region(x: &Ctx) -> Result<RegionArt, Issue> {
         ));
     }
     r.layer("pants").mask = Some(hull(&all));
-    for side in ["L", "R"] {
-        for j in ["hip", "knee", "ankle"] {
-            r.landmarks.push(x.bone_mark(&format!("{j}.{side}"))?);
-        }
-        r.landmarks.push(x.socket_mark(&format!("toe.{side}"))?);
-        r.frame(&format!("hip.{side}"), &format!("hip.{side}"), &format!("knee.{side}"));
-        r.frame(&format!("knee.{side}"), &format!("knee.{side}"), &format!("ankle.{side}"));
+    let side = side.suffix();
+    for j in ["hip", "knee", "ankle"] {
+        r.landmarks.push(x.bone_mark(&format!("{j}.{side}"))?);
     }
+    r.landmarks.push(x.socket_mark(&format!("toe.{side}"))?);
+    r.frame(&format!("hip.{side}"), &format!("hip.{side}"), &format!("knee.{side}"));
+    r.frame(&format!("knee.{side}"), &format!("knee.{side}"), &format!("ankle.{side}"));
     Ok(r)
 }
 
@@ -1018,22 +1080,33 @@ fn head_region(x: &Ctx, part_side: BodySide) -> Result<RegionArt, Issue> {
     r.layer("hair.back").paint(hb.clone(), hair);
     r.layer("hair.back").mask = Some(thin(&hb, 48));
     r.strokes.push(polyline("hair.back.outline", "hair.back", &hb, wo, true));
-    // Cổ: từ mốc ngực lên tới tâm đầu (cùng lớp da mặt).
+    // Cổ: từ mép trên của thân (vai + 0,03·s, như `torso_region`) lên tới tâm đầu, cùng lớp da
+    // mặt, có nét hai bên. Dữ liệu cũ bắt đầu từ mốc ngực (đè mép trên của áo) và không có nét.
     let chest = x.p("chest")?;
+    let neck_base = x.cam.project(Vec3::new(head.x, head.y, x.p3("shoulder.R")?.z + 0.03 * s));
     let nw = 0.32 * rh * k;
     r.layer("face").paint(
         vec![
-            [chest[0] - nw, chest[1]],
-            [chest[0] + nw, chest[1]],
+            [neck_base[0] - nw, neck_base[1]],
+            [neck_base[0] + nw, neck_base[1]],
             [c2[0] + nw, c2[1]],
             [c2[0] - nw, c2[1]],
         ],
         skin,
     );
+    let rr = rh * k;
+    let chin = (rr * rr - nw * nw).max(0.0).sqrt();
+    for (id, sg) in [("neck.left", -1.0), ("neck.right", 1.0)] {
+        let pts = [
+            [neck_base[0] + sg * nw, neck_base[1]],
+            [c2[0] + sg * nw, c2[1] + chin],
+        ];
+        r.strokes.push(polyline(id, "face", &pts, wo, false));
+    }
     let face = circle(c2, rh * k, 48);
     r.layer("face").paint(face.clone(), skin);
     let mut skin_pts = face.clone();
-    skin_pts.extend([[chest[0] - nw, chest[1]], [chest[0] + nw, chest[1]]]);
+    skin_pts.extend([[neck_base[0] - nw, neck_base[1]], [neck_base[0] + nw, neck_base[1]]]);
     r.layer("face").mask = Some(thin(&hull(&skin_pts), 48));
     r.strokes.push(polyline("face.outline", "face", &face, wo, true));
     // Tóc trước: chỏm trên của mặt, cắt ở 0,2·rh trên tâm, ngôi tóc khoét ở phía `part_side`.
@@ -1063,15 +1136,18 @@ fn head_region(x: &Ctx, part_side: BodySide) -> Result<RegionArt, Issue> {
         fringe.push(notch);
         fringe.push([fr[0][0], cut + 0.08 * rh * k]);
         r.layer("hair.front").paint(fringe.clone(), hair);
+        let slit = vec![
+            [part[0] - 0.05 * rh * k, cut - 0.1 * rh * k],
+            [part[0] + 0.05 * rh * k, cut - 0.1 * rh * k],
+            [part[0], part[1] - 0.25 * rh * k],
+        ];
         r.layer("hair.front").shapes.push(PaintShape {
-            polygon: vec![
-                [part[0] - 0.05 * rh * k, cut - 0.1 * rh * k],
-                [part[0] + 0.05 * rh * k, cut - 0.1 * rh * k],
-                [part[0], part[1] - 0.25 * rh * k],
-            ],
+            polygon: slit.clone(),
             color: "#000000".into(),
             clear: true,
         });
+        // Khe ngôi tóc có viền (mép tóc quanh khe trước không có nét).
+        r.strokes.push(polyline("hair.part", "hair.front", &slit, wi, true));
     } else {
         r.layer("hair.front").paint(fringe.clone(), hair);
     }
@@ -1093,7 +1169,8 @@ fn head_region(x: &Ctx, part_side: BodySide) -> Result<RegionArt, Issue> {
             .push(polyline("hair.lock.outline", "hair.front", &lock, wo, true));
         fringe_pts.extend(lock);
     }
-    let fringe = hull(&fringe);
+    // Nét viền theo chính đa giác tóc mái (lõm, có khía ngôi); dữ liệu cũ vẽ theo bao lồi nên một
+    // dây cung cắt ngang trán và mép tóc mái không có nét. Mặt nạ vẫn là bao lồi.
     r.layer("hair.front").mask = Some(thin(&hull(&fringe_pts), 48));
     r.strokes
         .push(polyline("hair.front.outline", "hair.front", &fringe, wo, true));
@@ -1256,7 +1333,7 @@ impl Builder<'_> {
             landmarks: r.landmarks.clone(),
             frames: r.frames.clone(),
             masks: masks.clone(),
-            mesh: ArtSetMesh::Auto { cell_px: 12.0 },
+            mesh: ArtSetMesh::Auto { cell_px: MESH_CELL_PX },
             domain: spec.domain.clone(),
             mirror_policy: spec.mirror,
             correctives: Vec::new(),
@@ -1306,7 +1383,7 @@ impl Builder<'_> {
                     .map(|i| (l.id.as_str(), i))
             })
             .collect();
-        mesh::auto_mesh(d, &imgs, 12.0)
+        mesh::auto_mesh(d, &imgs, MESH_CELL_PX)
     }
 }
 
@@ -1322,7 +1399,11 @@ fn fk_positions(c: &Character, pose: &Pose) -> Result<BTreeMap<String, Vec3>, Is
 }
 
 fn bent_pose(side: BodySide) -> Result<Pose, Issue> {
-    let q = Quat::from_axis_angle(Vec3::X, BENT_ELBOW_DEG.to_radians())
+    elbow_pose(side, BENT_ELBOW_DEG)
+}
+
+fn elbow_pose(side: BodySide, deg: f64) -> Result<Pose, Issue> {
+    let q = Quat::from_axis_angle(Vec3::X, deg.to_radians())
         .ok_or_else(|| Issue::block(codes::BAD_VALUE, "Không dựng được quaternion gập khuỷu"))?;
     let mut pose = Pose::new();
     pose.insert(format!("elbow.{}", side.suffix()), q);
@@ -1451,11 +1532,17 @@ pub fn test_art(
                 torso_region(&rest)?,
                 rest.cam.clone(),
             )?;
-            b.add(
-                spec(format!("{}.legs.{vname}", c.id), &body, "legs", vec![], vec![]),
-                legs_region(&rest)?,
-                rest.cam.clone(),
-            )?;
+            // Mỗi chân một tranh vùng riêng (một lưới, một chuỗi khung): hai chuỗi khung không nối
+            // nhau trong một lưới liền làm tam giác bắc qua khe hai chân bị lộn khi máy xoay khỏi
+            // góc đã vẽ (MESH_FLIP chân ở máy side, chẩn đoán T02 (a)).
+            for side in [BodySide::Left, BodySide::Right] {
+                let sx = side.suffix();
+                b.add(
+                    spec(format!("{}.leg.{sx}.{vname}", c.id), &body, &format!("leg.{sx}"), vec![], vec![]),
+                    leg_region(&rest, side)?,
+                    rest.cam.clone(),
+                )?;
+            }
             let part = c.handedness.unwrap_or(BodySide::Right);
             b.add(
                 spec(format!("{}.head.{vname}", c.id), &head, "head", vec![], vec![]),
@@ -1472,6 +1559,7 @@ pub fn test_art(
                 bend_sign: Some(sign),
             };
             let straight_id = format!("{}.arm.{ns}.{vname}.straight", c.id);
+            let mid_id = format!("{}.arm.{ns}.{vname}.mid", c.id);
             let bent_id = format!("{}.arm.{ns}.{vname}.bent", c.id);
             let region = format!("arm.{ns}");
             let straight = b.add(
@@ -1479,7 +1567,7 @@ pub fn test_art(
                     straight_id.clone(),
                     &arm_near,
                     &region,
-                    vec![pose_dom([0.0, 100.0], near, sign)],
+                    vec![pose_dom([0.0, 55.0], near, sign)],
                     vec![],
                 ),
                 arm_region(&rest, near, true)?,
@@ -1523,15 +1611,45 @@ pub fn test_art(
                         approved: false,
                     },
                     DrawingCorrective {
-                        id: "elbow.deep".into(),
+                        id: "elbow.mid".into(),
                         joint: format!("elbow.{ns}"),
-                        angle_deg: [85.0, 150.0],
+                        angle_deg: [45.0, 105.0],
                         offsets: Vec::new(),
                         width_scale: 1.0,
-                        replacement: Some(DocRef::new(bent_id.clone(), 1)),
+                        replacement: Some(DocRef::new(mid_id.clone(), 1)),
                         approved: false,
                     },
                 ];
+            }
+            // Gập vừa: vẽ ở `MID_ELBOW_DEG`, thay tranh duỗi khi gập vừa; hình bù thay thế trỏ tiếp
+            // sang tranh gập sâu.
+            let mid_ctx = ctx(elbow_pose(near, MID_ELBOW_DEG)?)?;
+            let mut mid_spec = spec(
+                mid_id.clone(),
+                &arm_near,
+                &region,
+                vec![pose_dom([45.0, 105.0], near, sign)],
+                vec![],
+            );
+            mid_spec.corrective_of = Some(CorrectiveOf {
+                base: DocRef::new(straight_id.clone(), 1),
+                reason: ReplaceReason::Topology,
+            });
+            b.add(
+                mid_spec,
+                arm_region(&mid_ctx, near, false)?,
+                mid_ctx.cam.clone(),
+            )?;
+            if let Some(d) = b.drawings.last_mut() {
+                d.correctives = vec![DrawingCorrective {
+                    id: "elbow.deep".into(),
+                    joint: format!("elbow.{ns}"),
+                    angle_deg: [85.0, 150.0],
+                    offsets: Vec::new(),
+                    width_scale: 1.0,
+                    replacement: Some(DocRef::new(bent_id.clone(), 1)),
+                    approved: false,
+                }];
             }
             let bent_ctx = ctx(bent_pose(near)?)?;
             let mut bent_spec = spec(
@@ -1542,7 +1660,7 @@ pub fn test_art(
                 vec![],
             );
             bent_spec.corrective_of = Some(CorrectiveOf {
-                base: DocRef::new(straight_id, 1),
+                base: DocRef::new(mid_id, 1),
                 reason: ReplaceReason::DeepFlex,
             });
             b.add(
@@ -1643,7 +1761,8 @@ pub fn test_art(
             let mut all = RegionArt::default();
             all.layers.push(LayerArt::fill("flat", "flat", 0));
             let parts = [
-                legs_region(&front)?,
+                leg_region(&front, BodySide::Left)?,
+                leg_region(&front, BodySide::Right)?,
                 torso_region(&front)?,
                 arm_region(&front, BodySide::Left, false)?,
                 arm_region(&front, BodySide::Right, false)?,

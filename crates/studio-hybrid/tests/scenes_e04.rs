@@ -17,8 +17,9 @@ use studio_hybrid::validate::{self, checks};
 const FRAMES_JSON: &str = include_str!("../fixtures/lab/frames.json");
 
 /// Các phép kiểm mà bộ giải take thay khỏi `NOT_RUN`.
-const SOLVER_CHECKS: [&str; 7] = [
+const SOLVER_CHECKS: [&str; 8] = [
     checks::IK_REACH,
+    checks::JOINT_LIMITS,
     checks::FOOT_LOCK,
     checks::CONTACT_RESIDUAL,
     checks::DRIVER_CONTINUITY,
@@ -254,14 +255,22 @@ fn box_and_grip_schedule_are_identical_across_the_cut_regardless_of_shot() {
     }
 }
 
-/// Đổi đơn vị sơ đồ → thế giới của T03: vai, khuỷu và cổ tay trùng `frames.json` trong 1e-6 m.
+/// Đổi đơn vị sơ đồ → thế giới của T03: với cổ tay đặt đúng điểm nắm của sơ đồ (dữ liệu nắm cũ,
+/// chỉ khác hướng bàn tay), vai, khuỷu và cổ tay trùng `frames.json` trong 1e-6 m. Cảnh đúng giữ
+/// vai trùng sơ đồ, cổ tay = điểm nắm của sơ đồ + độ lệch độ cao khai trong `grips`, tâm hộp =
+/// điểm hộp của sơ đồ + `box_offset`; khuỷu được giải lại (không còn trùng sơ đồ khi có lệch độ
+/// cao).
 #[test]
 fn ink_tall_handoff_matches_the_lab_frames_after_unit_change() {
     let want: Vec<LabFrame> = from_str_strict(FRAMES_JSON).unwrap();
     let ours = lab::run(&studio_hybrid::fixture::transfer(), None).unwrap();
     assert_eq!(want.len(), ours.len());
     let p = Proportions::ink_tall();
-    let (s, sol, _) = handoff(&p, HandoffOptions::default());
+    let old = HandoffOptions {
+        grip_hand_down: true,
+        ..HandoffOptions::default()
+    };
+    let (s, sol, _) = handoff(&p, old);
     let place = s.placement;
     let mut worst: f64 = 0.0;
     for lf in &want {
@@ -280,6 +289,91 @@ fn ink_tall_handoff_matches_the_lab_frames_after_unit_change() {
         assert!(center.distance(place.point(lf.box_center)) < 1e-9);
     }
     eprintln!("lab-vs-3D: lệch lớn nhất {worst:e} m trên {} khung", want.len());
+    // Cảnh đúng: lòng tay áp mặt trước hộp, hai bàn tay lệch độ cao ±nửa bề rộng bàn tay.
+    let (s, sol, _) = handoff(&p, HandoffOptions::default());
+    assert!((s.grips[0].stagger - p.hand * HAND_HALF_WIDTH).abs() < 1e-12);
+    assert_eq!(s.grips[1].stagger, -s.grips[0].stagger);
+    assert!((s.box_offset.y - (BOX_HALF_WIDTH + PALM_GAP)).abs() < 1e-12);
+    for lf in &want {
+        let f = sol.frame(lf.t).unwrap();
+        for (i, (arm, actor, side)) in [("A", "lan", "R"), ("B", "minh", "L")].into_iter().enumerate() {
+            let a = &f.actors[actor];
+            let l = &lf.arms[arm];
+            let shoulder = a.bones[&format!("shoulder.{side}")].translation;
+            assert!(shoulder.distance(place.point(l.s)) < 1e-6, "{actor} vai khung {}", lf.t);
+            // Cổ tay chỉ trùng điểm nắm khi đang nắm (Lan [0, 48), Minh [36, 96)).
+            let gripping = if i == 0 { lf.t < 48 } else { lf.t >= 36 };
+            let wrist = a.bones[&format!("wrist.{side}")].translation;
+            let goal = place.point(l.g) + Vec3::new(0.0, 0.0, s.grips[i].stagger);
+            assert!(!gripping || wrist.distance(goal) < 1e-6, "{actor} cổ tay khung {}", lf.t);
+        }
+        let center = f.props["box"].transform.translation;
+        assert!(center.distance(place.point(lf.box_center) + s.box_offset) < 1e-9);
+    }
+}
+
+/// Cổ tay khi nắm và khi nghỉ nằm trong giới hạn giải phẫu của rig ở cả hai tỷ lệ; dữ liệu nắm cũ
+/// (bàn tay chĩa thẳng xuống) bị `JOINT_LIMIT_EXCEEDED` bắt, bộ giải báo vô nghiệm thay vì bẻ
+/// cổ tay trong im lặng.
+#[test]
+fn wrists_stay_within_anatomical_limits_and_the_broken_wrist_is_caught() {
+    for p in proportions() {
+        let (s, _, ch) = handoff(&p, HandoffOptions::default());
+        assert_eq!(ch.result(checks::JOINT_LIMITS).unwrap().status, CheckStatus::Validated);
+        let swing = ch.metric(checks::JOINT_LIMITS, "swing.angleDeg").unwrap();
+        // Lòng tay áp mặt hộp, ngón theo cẳng tay: cổ tay gần thẳng (≤ 15°).
+        assert!(swing.max < 15.0 && swing.samples > 0, "{} {swing:?}", p.name);
+        let over = ch.metric(checks::JOINT_LIMITS, "jointLimit.overDeg").unwrap();
+        assert_eq!(over.max, 0.0);
+        for g in &s.grips {
+            // Ngón cái lên, lòng tay quay vào hộp (+Y).
+            let thumb = g.grip_rotation.rotate(Vec3::Y);
+            assert!(thumb.z > 0.9, "{} {thumb:?}", g.actor);
+            assert!(g.hand_axis.z > 0.0 && g.hand_axis.y == 0.0);
+        }
+        let bad = HandoffOptions {
+            grip_hand_down: true,
+            ..HandoffOptions::default()
+        };
+        let (_, sol, ch) = handoff(&p, bad);
+        let r = ch.result(checks::JOINT_LIMITS).unwrap();
+        assert_eq!(r.status, CheckStatus::Failed, "{}", r.detail);
+        let doc = format!("t03-{}@1", p.name);
+        for (actor, joint) in [("lan", "wrist.R"), ("minh", "wrist.L")] {
+            let i = r
+                .issues
+                .iter()
+                .find(|i| i.code == codes::JOINT_LIMIT_EXCEEDED && i.ids[1] == actor)
+                .unwrap_or_else(|| panic!("{} {actor}: {:#?}", p.name, r.issues));
+            assert_eq!(i.ids, [doc.as_str(), actor, joint]);
+            assert_eq!(i.severity, Severity::Block);
+            assert!(i.worst_frame.is_some() && i.range.is_some());
+            assert!(i.evidence[0].contains("overDeg="), "{:?}", i.evidence);
+        }
+        assert!(ch.metric(checks::JOINT_LIMITS, "swing.angleDeg").unwrap().max > 95.0);
+        assert!(ch.metric(checks::JOINT_LIMITS, "jointLimit.overDeg").unwrap().max > 20.0);
+        // Bộ giải không kẹp: tiếp xúc vẫn đạt, nhưng báo vô nghiệm hướng.
+        assert!(sol.issues.iter().any(|i| i.code == codes::IK_ORIENTATION_LIMIT));
+        assert_eq!(ch.result(checks::IK_REACH).unwrap().status, CheckStatus::Infeasible);
+        assert_eq!(ch.result(checks::CONTACT_RESIDUAL).unwrap().status, CheckStatus::Validated);
+    }
+}
+
+/// Tay mang hướng khóa mà rig không khai báo giới hạn cổ tay: phép kiểm không được báo đạt.
+#[test]
+fn locked_hand_without_wrist_limit_is_not_run_not_validated() {
+    let p = Proportions::chibi();
+    let mut s = t03_handoff(&p).unwrap();
+    for c in &mut s.characters {
+        c.joint_limits
+            .retain(|l| !matches!(l, studio_hybrid::model::JointLimit::Swing { .. }));
+    }
+    let lib = s.library();
+    let sol = solve_take(&lib, &s.take, s.take.range, Fps::F24).unwrap();
+    let ch = check_solution(&lib, &s.take, &sol, &CheckConfig::default());
+    let r = ch.result(checks::JOINT_LIMITS).unwrap();
+    assert_eq!(r.status, CheckStatus::NotRun);
+    assert!(r.detail.contains("lan/wrist.R") && r.detail.contains("minh/wrist.L"), "{}", r.detail);
 }
 
 #[test]
@@ -378,9 +472,18 @@ fn handoff_faults_on(p: &Proportions) {
 fn forbidden_pairs_are_measured() {
     let p = Proportions::ink_tall();
     let mut s = t03_handoff(&p).unwrap();
-    // Đẩy mốc nắm của Minh vào trong hộp 5 cm (offset của tiếp xúc dẫn).
+    // Đẩy mốc nắm của Minh vào trong hộp 5 cm theo pháp tuyến mặt nắm (offset của tiếp xúc dẫn,
+    // viết trong hệ socket nắm): lòng tay cách mặt `PALM_GAP`, nên dời `PALM_GAP + 5 cm` theo +Y.
+    let grip = s.grips[1].grip_rotation;
+    let push = grip.inverse().rotate(Vec3::new(0.0, PALM_GAP + 0.05, 0.0));
+    let socket = s.prop.socket_local(FRONT_RIGHT).unwrap().translation;
+    let inside = socket + Vec3::new(0.0, PALM_GAP + 0.05, 0.0);
+    // Độ sâu tới mặt gần nhất của hộp.
+    let expect = (BOX_HALF_WIDTH - inside.x.abs())
+        .min(BOX_HALF_WIDTH - inside.y.abs())
+        .min(BOX_HALF_HEIGHT - inside.z.abs());
     let c = s.take.contacts.iter_mut().find(|c| c.id == "grip.B").unwrap();
-    c.offset = Transform::from_translation(Vec3::new(-0.05, 0.0, 0.0));
+    c.offset = Transform::from_translation(push);
     let config = CheckConfig {
         forbidden_pairs: vec![ForbiddenPair {
             point: SocketRef::new("minh", "grip.L"),
@@ -391,7 +494,7 @@ fn forbidden_pairs_are_measured() {
     let pen: Vec<_> = ch.issues().filter(|i| i.code == codes::PENETRATION).collect();
     assert!(pen.iter().any(|i| i.ids[1].contains("grip.L")), "{pen:#?}");
     let m = ch.metric(checks::NON_PENETRATION, "pairs.depth").unwrap();
-    assert!((m.max - 0.05).abs() < 1e-6, "{m:?}");
+    assert!(expect > 0.02 && (m.max - expect).abs() < 1e-6, "{m:?} expect={expect}");
     // Cảnh đúng với cùng cặp: không xuyên.
     let s = t03_handoff(&p).unwrap();
     let (_, ch) = solve_with(&s.library(), &s.take, SolveOptions::default(), &config);
@@ -792,12 +895,14 @@ fn hand_through_box_is_caught_without_configured_pairs() {
         let frame = (first + 36) / 2;
         let center = base.frame(frame).unwrap().props[BOX].transform.translation
             + Vec3::new(0.0, 0.0, BOX_HALF_HEIGHT);
-        // Mốc nắm lọt 4 cm vào trong hộp (theo hướng mặt nắm → tâm) ở khung `frame`.
-        let inward = (center36 - grip36).normalized().unwrap();
+        // Mốc nắm lọt 4 cm vào trong hộp (theo pháp tuyến mặt nắm `−Y` → trong; lòng tay vốn
+        // cách mặt `PALM_GAP`) ở khung `frame`.
+        let _ = center36;
+        let inward = Vec3::new(0.0, 1.0, 0.0) * (1.0 + PALM_GAP / 0.04);
         let mut k = t.keys[0].clone();
         k.tick = Fps::F24.frame_to_tick(frame);
         k.position = center + (grip36 - center36) + inward * 0.04 + reach;
-        k.rotation = Some(studio_hybrid::math::Quat::IDENTITY);
+        k.rotation = Some(clean.grips[1].grip_rotation);
         t.keys.insert(1, k);
         let (_, ch) = solve_with(&s.library(), &s.take, SolveOptions::default(), &CheckConfig::default());
         let pen: Vec<_> = ch
@@ -917,3 +1022,53 @@ fn solution_round_trips_through_json() {
     assert_eq!(v["frames"][50]["actors"]["lan"]["limbs"]["arm_right"]["driver"]["kind"], "target");
 }
 
+
+/// Giới hạn cổ tay/cẳng tay khai sai bị kiểm tĩnh bắt: miền không chứa 0 (`BAD_RANGE`), trục không
+/// trực giao (`BAD_VECTOR`), khớp không có trong rig (`BAD_REFERENCE`).
+#[test]
+fn wrist_and_forearm_limits_are_validated() {
+    use studio_hybrid::model::JointLimit;
+    use studio_hybrid::validate::validate_character;
+    let s = t03_handoff(&Proportions::ink_tall()).unwrap();
+    let base = s.characters[0].clone();
+    let codes_of = |c: &studio_hybrid::model::Character| {
+        let mut v: Vec<String> = validate_character(c, None)
+            .into_iter()
+            .filter(|i| i.code != "VIEW_MISSING")
+            .map(|i| i.code)
+            .collect();
+        v.sort();
+        v
+    };
+    assert!(codes_of(&base).is_empty(), "{:?}", codes_of(&base));
+    let swing = base
+        .joint_limits
+        .iter()
+        .position(|l| matches!(l, JointLimit::Swing { .. }))
+        .expect("rig có giới hạn cổ tay");
+    let twist = base
+        .joint_limits
+        .iter()
+        .position(|l| matches!(l, JointLimit::Twist { .. }))
+        .expect("rig có giới hạn xoắn cẳng tay");
+    let mut c = base.clone();
+    if let JointLimit::Swing { flex_deg, .. } = &mut c.joint_limits[swing] {
+        *flex_deg = [10.0, 80.0];
+    }
+    assert_eq!(codes_of(&c), ["BAD_RANGE"]);
+    let mut c = base.clone();
+    if let JointLimit::Swing { dev_axis, .. } = &mut c.joint_limits[swing] {
+        *dev_axis = Vec3::new(0.6, 0.0, 0.8);
+    }
+    assert_eq!(codes_of(&c), ["BAD_VECTOR"]);
+    let mut c = base.clone();
+    if let JointLimit::Twist { range_deg, .. } = &mut c.joint_limits[twist] {
+        *range_deg = [5.0, 85.0];
+    }
+    assert_eq!(codes_of(&c), ["BAD_RANGE"]);
+    let mut c = base.clone();
+    if let JointLimit::Twist { joint, .. } = &mut c.joint_limits[twist] {
+        *joint = "elbow.X".into();
+    }
+    assert_eq!(codes_of(&c), ["BAD_REFERENCE"]);
+}

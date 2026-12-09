@@ -3,6 +3,7 @@
 //! - [`fk`]: pose cục bộ → biến đổi thế giới của mọi khớp và socket; đo chiều dài xương.
 //! - [`ik`]: IK hai đoạn thuần hình học, mặt phẳng gập liên tục, kết quả `INFEASIBLE` có cấu trúc.
 //! - [`limb`]: nối IK với rig, trả phép xoay cục bộ để FK tái tạo đúng nghiệm.
+//! - [`limit`]: đo góc khớp (cổ tay, xoắn cẳng tay) theo giới hạn giải phẫu khai báo trong rig.
 //! - [`take`] (E04): giải cả take theo đồng hồ thế giới — nguồn điều khiển của vật, tiếp xúc khóa,
 //!   khóa gót/đế/mũi theo pha, chỉnh hông — ra một [`WorldFrame`] mỗi khung, độc lập shot/camera.
 //! - [`check`] (E04): phép kiểm hình học trên lời giải (tầm với, trôi chân trụ, sai số nắm, biên
@@ -34,6 +35,7 @@ pub mod check;
 pub mod fk;
 pub mod ik;
 pub mod limb;
+pub mod limit;
 pub mod take;
 
 #[cfg(test)]
@@ -54,7 +56,9 @@ pub use ik::{
 };
 pub use limb::{
     solve_limb, LimbBase, LimbGoal, LimbResidual, LimbRig, LimbSolution, DEFAULT_TWIST_SHARE,
+    LIMIT_EPS_DEG,
 };
+pub use limit::LimitMeasure;
 pub use take::{
     solve_checkpoints, solve_take, solve_take_from, solve_take_with, ActorFrame, CheckpointBend,
     ContactFrame, DriverKind, LimbDriver, LimbFrame, PropFrame, Residual, ResidualKind,

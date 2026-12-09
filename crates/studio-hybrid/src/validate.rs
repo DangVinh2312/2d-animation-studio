@@ -71,6 +71,10 @@ pub mod checks {
     /// Tầm với, giới hạn khớp và nhánh gập của IK (`solve`); có trong [`DEFERRED`] cho tới khi bộ
     /// giải take ghi kết quả thật bằng `ValidationReport::set`.
     pub const IK_REACH: &str = "IK_REACH";
+    /// Góc khớp của lời giải (cổ tay: gập/lệch/xoắn; cẳng tay: xoắn) so với giới hạn giải phẫu
+    /// khai báo trong rig (`solve::check`). `NOT_RUN` có lý do khi tay mang hướng khóa (tiếp xúc
+    /// `lock_pose`, đích IK có hướng) mà rig không khai báo giới hạn cổ tay.
+    pub const JOINT_LIMITS: &str = "JOINT_LIMITS";
     /// Độ trôi chân trụ theo pha (`solve::check`); hoãn cho tới khi có lời giải take.
     pub const FOOT_LOCK: &str = "FOOT_LOCK";
     /// Sai số vị trí/hướng của tiếp xúc khóa, khung nhả và lịch tiếp xúc (`solve::check`).
@@ -145,6 +149,10 @@ pub mod checks {
         (
             "IK_REACH",
             "Chưa có bộ giải FK/IK 3D: tầm với, giới hạn khớp và nhánh gập chưa được kiểm",
+        ),
+        (
+            "JOINT_LIMITS",
+            "Chưa giải take: góc cổ tay và xoắn cẳng tay chưa được so với giới hạn khớp của rig",
         ),
         ("FOOT_LOCK", "Chưa có bộ giải khóa gót/đế/mũi: độ trôi chân trụ chưa được đo"),
         ("CONTACT_RESIDUAL", "Chưa giải take: sai số vị trí và hướng tại tiếp xúc chưa được đo"),
@@ -256,7 +264,10 @@ pub fn check_of(code: &str) -> &'static str {
             checks::LAB_FIXTURE
         }
         IK_TOO_FAR | IK_TOO_NEAR | IK_SINGULAR | IK_JOINT_LIMIT | IK_POLE_DEGENERATE
-        | IK_BRANCH_HELD | BONE_STRETCH | BEND_FLIP | FLEX_OUT_OF_RANGE => checks::IK_REACH,
+        | IK_BRANCH_HELD | IK_ORIENTATION_LIMIT | BONE_STRETCH | BEND_FLIP | FLEX_OUT_OF_RANGE => {
+            checks::IK_REACH
+        }
+        JOINT_LIMIT_EXCEEDED => checks::JOINT_LIMITS,
         FOOT_SLIDE | SUPPORT_WRONG_FOOT | AUTHORED_FOOT_DRIFT => checks::FOOT_LOCK,
         CONTACT_POSITION_ERROR | CONTACT_ANGLE_ERROR | CONTACT_RELEASE_JUMP
         | CONTACT_ENGAGE_JUMP | CONTACT_EVENT_MISMATCH => checks::CONTACT_RESIDUAL,
@@ -276,7 +287,9 @@ pub fn check_of(code: &str) -> &'static str {
         STROKE_OUTSIDE_MESH | LANDMARK_OUTSIDE_CANVAS | OPEN_END_UNDECLARED | POSE_BAND_NARROW
         | POSE_GAP | POSE_JOINT_UNSUPPORTED | DRAWING_DRAFT | GRIP_LAYER_MISMATCH
         | LANDMARK_SCALE | STYLE_TOLERANCE_LOOSENED => checks::DRAWING_DATA,
-        INK_GAP | INK_TANGENT | INK_WIDTH_JUMP | INNER_STROKE_SKIPPED => checks::INK_CONTINUITY,
+        INK_GAP | INK_TANGENT | INK_WIDTH_JUMP | INNER_STROKE_SKIPPED | FILL_EDGE_UNINKED => {
+            checks::INK_CONTINUITY
+        }
         // Bộ chọn tranh ghi mọi lỗi chọn (kể cả quyền theo mục đích dựng và phía gập) dưới một
         // phép kiểm để huy hiệu `NEED_DRAWING` của lần dựng nằm ở một chỗ.
         NEED_DRAWING | MIRROR_USED | SELECTION_FLICKER | VIEW_SWITCH_IN_SHOT | RIGHTS_EXCLUDED
@@ -289,7 +302,7 @@ pub fn check_of(code: &str) -> &'static str {
         INK_OPEN_ALLOWED | INK_OPEN_TOO_WIDE => checks::INK_CONTINUITY,
         INK_BOIL => checks::INK_STABILITY,
         LAYER_ORDER_DEPTH_CONFLICT => checks::LAYER_ORDER,
-        IMAGE_ANCHOR_ERROR => checks::IMAGE_ANCHOR,
+        IMAGE_ANCHOR_ERROR | HAND_AXIS_MISMATCH => checks::IMAGE_ANCHOR,
         ALPHA_FRINGE | INK_TOO_THIN | RENDER_FAILED => checks::PRESENTATION,
         _ => checks::OTHER,
     }
@@ -1847,6 +1860,70 @@ pub fn validate_character(c: &Character, lib: Option<&Library>) -> Vec<Issue> {
             } => {
                 out.degrees(joint, [0.0, *swing_deg], 0.0, 180.0, true);
                 out.degrees(joint, *twist_deg, -360.0, 360.0, true);
+            }
+            JointLimit::Swing {
+                twist_axis,
+                flex_axis,
+                dev_axis,
+                flex_deg,
+                dev_deg,
+                twist_deg,
+                ..
+            } => {
+                for axis in [*twist_axis, *flex_axis, *dev_axis] {
+                    out.unit(joint, axis);
+                }
+                // Ba trục phải đôi một vuông góc; miền phải chứa 0 (tư thế trung tính).
+                let skew = [
+                    twist_axis.dot(*flex_axis),
+                    twist_axis.dot(*dev_axis),
+                    flex_axis.dot(*dev_axis),
+                ]
+                .into_iter()
+                .fold(0.0f64, |m, d| m.max(d.abs()));
+                if !(skew <= 1e-6) {
+                    out.push(
+                        Issue::block(
+                            codes::BAD_VECTOR,
+                            "Ba trục của giới hạn lắc (xoắn, gập, lệch) phải đôi một vuông góc",
+                        )
+                        .id(joint)
+                        .evidence(format!("maxDot={skew}")),
+                    );
+                }
+                for (name, range, bound) in [
+                    ("flexDeg", flex_deg, 180.0),
+                    ("devDeg", dev_deg, 180.0),
+                    ("twistDeg", twist_deg, 180.0),
+                ] {
+                    out.degrees(joint, *range, -bound, bound, true);
+                    if !(range[0] <= 0.0 && 0.0 <= range[1]) {
+                        out.push(
+                            Issue::block(
+                                codes::BAD_RANGE,
+                                "Miền của giới hạn khớp phải chứa 0 (tư thế nghỉ)",
+                            )
+                            .id(joint)
+                            .evidence(format!("{name}=[{}, {}]", range[0], range[1])),
+                        );
+                    }
+                }
+            }
+            JointLimit::Twist {
+                axis, range_deg, ..
+            } => {
+                out.unit(joint, *axis);
+                out.degrees(joint, *range_deg, -180.0, 180.0, true);
+                if !(range_deg[0] <= 0.0 && 0.0 <= range_deg[1]) {
+                    out.push(
+                        Issue::block(
+                            codes::BAD_RANGE,
+                            "Miền của giới hạn khớp phải chứa 0 (tư thế nghỉ)",
+                        )
+                        .id(joint)
+                        .evidence(format!("rangeDeg=[{}, {}]", range_deg[0], range_deg[1])),
+                    );
+                }
             }
         }
     }

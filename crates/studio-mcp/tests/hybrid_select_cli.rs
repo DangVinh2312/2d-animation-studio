@@ -116,8 +116,10 @@ fn clean_t03_selects_every_region_without_tickets_and_is_deterministic() {
             })
             .collect();
         let at = |s: &str| layers.iter().position(|l| l == s).unwrap();
-        assert!(at("lan/hand.R/palm") < at("box/box/box"));
+        // Lòng tay áp mặt trước hộp (phía máy): cả lòng và ngón nằm trước hộp.
+        assert!(at("box/box/box") < at("lan/hand.R/palm"));
         assert!(at("box/box/box") < at("lan/hand.R/fingers"));
+        assert!(f10["fingers"].as_array().is_none_or(|a| a.is_empty()));
         let before = tree(&project.join(&dir));
         let b = ok(&project, &["drawing-request", "--take", take]);
         assert_eq!(a, b);
@@ -144,7 +146,7 @@ fn high_camera_writes_contract_tickets_for_the_raised_shot() {
     assert_eq!(status(&all, "VIEW_DOMAIN_COVERAGE"), "NEED_DRAWING");
     let mut want: Vec<String> = ["lan", "minh"]
         .iter()
-        .flat_map(|a| ["head", "legs", "torso"].map(|r| format!("need-{a}-{r}-view-0040-0095")))
+        .flat_map(|a| ["head", "leg.L", "leg.R", "torso"].map(|r| format!("need-{a}-{r}-view-0040-0095")))
         .collect();
     // Tranh hộp chỉ phủ pitch [−15°, 15°] (vẽ ngang tầm): máy cao 60° cũng cần tranh hộp, thay vì
     // dùng tranh nhìn ngang lệch góc hộp ~87 px (review M2, đúng đắn 13).

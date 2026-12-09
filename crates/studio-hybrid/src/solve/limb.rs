@@ -16,8 +16,16 @@ use crate::issue::{codes, Issue};
 use crate::math::{Quat, Transform, Vec3, UNIT_EPS};
 use crate::model::{Character, JointLimit, LimbChain};
 
+use super::limit::{self, LimitMeasure};
+
 /// Phần xoắn quanh trục đoạn dưới mà khớp giữa nhận khi đích có hướng; phần còn lại ở đầu mút.
+/// Chỉ dùng khi rig KHÔNG khai báo giới hạn lắc (`JointLimit::Swing`) cho đầu mút; có giới hạn đó
+/// thì xoắn đi vào khớp giữa (sấp/ngửa cẳng tay) tới hết miền xoắn của khớp giữa, phần còn lại
+/// (nếu có) mới rơi vào đầu mút và bị đo theo giới hạn.
 pub const DEFAULT_TWIST_SHARE: f64 = 0.5;
+
+/// Dung sai (độ) khi so góc khớp của lời giải với giới hạn khai báo.
+pub const LIMIT_EPS_DEG: f64 = 1e-6;
 
 /// Chi hai đoạn đã được đọc ra từ rig, sẵn sàng cho bộ giải.
 #[derive(Debug, Clone, PartialEq)]
@@ -48,6 +56,10 @@ pub struct LimbRig {
     pub declared_hinge_deviation_deg: Option<f64>,
     /// `rest` (đã chuẩn hóa) của ba khớp so với khớp cha của chúng.
     pub rest: [Transform; 3],
+    /// Giới hạn lắc khai báo cho đầu mút (cổ tay), nếu có.
+    pub end_limit: Option<JointLimit>,
+    /// Giới hạn xoắn khai báo cho khớp giữa (sấp/ngửa cẳng tay), nếu có.
+    pub mid_twist: Option<JointLimit>,
 }
 
 fn rig_issue(code: &str, message: &str, doc: &str, chain: LimbChain) -> Issue {
@@ -193,6 +205,12 @@ impl LimbRig {
             hinge_root: root_rest.inverse().rotate(hinge),
             declared_hinge_deviation_deg,
             rest,
+            end_limit: limit::swing_limit(character, &end.id).cloned(),
+            mid_twist: character
+                .joint_limits
+                .iter()
+                .find(|l| matches!(l, JointLimit::Twist { joint, .. } if *joint == mid.id))
+                .cloned(),
         })
     }
 }
@@ -294,6 +312,9 @@ pub struct LimbSolution {
     /// Tổng góc xoắn (độ, có dấu, trong `(−180, 180]`) quanh trục đoạn dưới mà hướng đích yêu
     /// cầu so với đầu mút ở tư thế nghỉ; chỉ có khi đích có hướng.
     pub twist_deg: Option<f64>,
+    /// Khớp (khớp giữa, đầu mút) mà hướng đích bắt phải vượt giới hạn khai báo, kèm số đo. Bộ giải
+    /// KHÔNG kẹp: vị trí và hướng đích vẫn được đạt, người gọi phải báo lỗi chặn.
+    pub limit_excess: Vec<(String, LimitMeasure)>,
     pub residual: LimbResidual,
 }
 
@@ -389,8 +410,21 @@ pub fn solve_limb(
                 .swing_twist(axis_in_end)
                 .map(|(_, twist)| -twist.signed_angle_about(axis_in_end))
                 .unwrap_or(0.0);
-            let shared = Quat::from_axis_angle(lower_local, twist * goal.twist_share)
-                .unwrap_or(Quat::IDENTITY);
+            let mid_twist = match (&rig.end_limit, &rig.mid_twist) {
+                // Không có giới hạn cổ tay: chia theo tỷ lệ của đích như trước.
+                (None, _) => twist * goal.twist_share,
+                // Có giới hạn cổ tay: cẳng tay nhận hết phần xoắn trong miền xoắn của khớp giữa.
+                (Some(_), None) => twist,
+                (Some(_), Some(JointLimit::Twist { axis, range_deg, .. })) => {
+                    let s = if axis.dot(lower_local) >= 0.0 { 1.0 } else { -1.0 };
+                    let [lo, hi] = range_deg.map(f64::to_radians);
+                    let (lo, hi) = if s > 0.0 { (lo, hi) } else { (-hi, -lo) };
+                    twist.clamp(lo.min(hi), hi.max(lo))
+                }
+                (Some(_), Some(_)) => twist,
+            };
+            let shared =
+                Quat::from_axis_angle(lower_local, mid_twist).unwrap_or(Quat::IDENTITY);
             let mid_local = hinge_local.mul(shared);
             let end_frame = mid_frame.mul(mid_local).mul(rig.rest[2].rotation);
             (
@@ -420,12 +454,24 @@ pub fn solve_limb(
             .abs()
             .max((end.distance(mid) - rig.lengths[1]).abs()),
     };
+    let mut limit_excess = Vec::new();
+    if let Some(l) = &rig.mid_twist {
+        if let Some(m) = limit::measure(l, mid_local).filter(|m| m.over_deg > LIMIT_EPS_DEG) {
+            limit_excess.push((rig.joints[1].clone(), m));
+        }
+    }
+    if let (Some(l), Some(q)) = (&rig.end_limit, end_local) {
+        if let Some(m) = limit::measure(l, q).filter(|m| m.over_deg > LIMIT_EPS_DEG) {
+            limit_excess.push((rig.joints[2].clone(), m));
+        }
+    }
     Ok(LimbSolution {
         ik,
         root_local,
         mid_local,
         end_local,
         twist_deg,
+        limit_excess,
         residual,
     })
 }

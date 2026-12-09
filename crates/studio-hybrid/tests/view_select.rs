@@ -15,7 +15,7 @@ use studio_hybrid::contract::DrawingRequestContract;
 use studio_hybrid::fixture::art::{
     dress_character, dress_prop, test_art, ArtFaults, ArtLook, CastMember, TestArt,
 };
-use studio_hybrid::fixture::scenes::{t03_handoff, Proportions};
+use studio_hybrid::fixture::scenes::{t03_handoff, t03_with, HandoffOptions, HandoffScene, Proportions};
 use studio_hybrid::issue::{CheckStatus, Severity};
 use studio_hybrid::model::{
     Approval, BodySide, HybridShot, LayerOrderRule, LayerRef, MirrorPolicy, RightState, Take,
@@ -33,7 +33,14 @@ struct Case {
 }
 
 fn art_for(p: &Proportions, faults: &ArtFaults) -> (Library, Take, Vec<HybridShot>, TestArt) {
-    let s = t03_handoff(p).unwrap();
+    art_for_scene(t03_handoff(p).unwrap(), p, faults)
+}
+
+fn art_for_scene(
+    s: HandoffScene,
+    p: &Proportions,
+    faults: &ArtFaults,
+) -> (Library, Take, Vec<HybridShot>, TestArt) {
     let look = ArtLook::of(p);
     let lan = dress_character(&s.characters[0], BodySide::Right, look);
     let minh = dress_character(&s.characters[1], BodySide::Left, look);
@@ -68,6 +75,25 @@ fn art_for(p: &Proportions, faults: &ArtFaults) -> (Library, Take, Vec<HybridSho
 
 fn case(p: &Proportions) -> Case {
     case_with(p, |_| {})
+}
+
+/// T03 với dữ liệu nắm cũ (bàn tay chĩa xuống, nắm hai mặt bên hộp — socket có vùng ngón): vẫn
+/// là ca duy nhất có luật lòng tay sau hộp/ngón trước hộp, nên các test luật ngón dùng nó.
+fn case_side_grip(p: &Proportions, edit: impl FnOnce(&mut Library)) -> Case {
+    let opt = HandoffOptions {
+        grip_hand_down: true,
+        ..HandoffOptions::default()
+    };
+    let (mut lib, take, shots, _) =
+        art_for_scene(t03_with(p, &opt).unwrap(), p, &ArtFaults::default());
+    edit(&mut lib);
+    let frames = project(&lib, &take, &shots);
+    Case {
+        lib,
+        take,
+        shots,
+        frames,
+    }
 }
 
 fn case_with(p: &Proportions, edit: impl FnOnce(&mut Library)) -> Case {
@@ -503,10 +529,35 @@ fn pos(layers: &[studio_hybrid::art::order::LayerSlot], e: &str, r: &str, l: &st
         .unwrap()
 }
 
+/// T03 sạch: lòng tay áp mặt trước hộp (phía máy), socket không có vùng ngón nên cả bàn tay
+/// (lòng và ngón) nằm trước hộp theo độ sâu, không có luật ngón nào.
+#[test]
+fn front_grip_hand_is_wholly_in_front_of_the_box() {
+    for p in [Proportions::ink_tall(), Proportions::chibi()] {
+        let c = case(&p);
+        let plan = plan(&c);
+        let mut checked = 0;
+        for f in &plan.frames {
+            assert!(f.fingers.is_empty(), "{} f{}", p.name, f.frame);
+            let bx = pos(&f.layers, "box", "box", "box");
+            for (hand, region, on) in [("lan", "hand.R", f.frame < 48), ("minh", "hand.L", f.frame >= 36)] {
+                if !on {
+                    continue;
+                }
+                assert!(pos(&f.layers, hand, region, "palm") > bx, "{} f{}", p.name, f.frame);
+                assert!(pos(&f.layers, hand, region, "fingers") > bx, "{} f{}", p.name, f.frame);
+                checked += 1;
+            }
+            assert!(check_order("t", f.frame, &f.layers, &f.fingers).is_empty());
+        }
+        assert_eq!(checked, 48 + 60);
+    }
+}
+
 #[test]
 fn gripping_hand_palm_behind_box_fingers_in_front() {
     for p in [Proportions::ink_tall(), Proportions::chibi()] {
-        let c = case(&p);
+        let c = case_side_grip(&p, |_| {});
         let plan = plan(&c);
         let mut checked = 0;
         for f in &plan.frames {
@@ -527,7 +578,7 @@ fn gripping_hand_palm_behind_box_fingers_in_front() {
 
 #[test]
 fn fingers_behind_box_is_caught() {
-    let c = case(&Proportions::ink_tall());
+    let c = case_side_grip(&Proportions::ink_tall(), |_| {});
     let plan = plan(&c);
     // Thứ tự sai đưa từ ngoài vào (ví dụ renderer tự xếp theo độ sâu thô): ngón dưới hộp.
     let f = plan.frame(10).unwrap();
@@ -545,7 +596,7 @@ fn fingers_behind_box_is_caught() {
 
 #[test]
 fn shot_rule_putting_box_over_fingers_is_a_cycle_and_fingers_stay_in_front() {
-    let mut c = case(&Proportions::ink_tall());
+    let mut c = case_side_grip(&Proportions::ink_tall(), |_| {});
     let fps = c.take.fps;
     c.shots[0].layer_order.push(LayerOrderRule {
         range: TickRange::from_frames(fps, 0, 40),
@@ -600,7 +651,7 @@ fn shot_rule_against_depth_is_noted_and_obeyed() {
 
 #[test]
 fn grip_drawing_without_finger_layer_needs_layers() {
-    let c = case_with(&Proportions::ink_tall(), |lib| {
+    let c = case_side_grip(&Proportions::ink_tall(), |lib| {
         for d in lib.drawings.iter_mut().filter(|d| d.id == "lan.hand.R.side.grip") {
             for l in &mut d.layers {
                 if l.surface == "fingers.front" {
