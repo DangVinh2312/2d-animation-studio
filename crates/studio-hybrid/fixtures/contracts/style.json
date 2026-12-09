@@ -1,0 +1,32 @@
+{
+  "id": "ink@1",
+  "reference_height_px": 800,
+  "width_px": {
+    "outer": [
+      3,
+      5
+    ],
+    "inner": [
+      1,
+      3
+    ]
+  },
+  "open_allowed": [
+    "cheek.end",
+    "fold.end"
+  ],
+  "forbidden": [
+    "joint_ring",
+    "double_face"
+  ],
+  "identity_exceptions": [
+    "Giữ ngôi tóc theo cơ thể"
+  ],
+  "exposure_frames": [
+    1,
+    2,
+    3,
+    6
+  ],
+  "approval": "draft"
+}

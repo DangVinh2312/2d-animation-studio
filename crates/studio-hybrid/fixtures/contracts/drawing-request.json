@@ -1,0 +1,33 @@
+{
+  "id": "draw-001",
+  "character": "lan@1",
+  "span": [
+    36,
+    48
+  ],
+  "view": "Góc cao 30 độ, ba phần tư bên phải",
+  "anchors": [
+    "wrist.R",
+    "grip.R",
+    "box.left"
+  ],
+  "preserve": [
+    "ngôi tóc",
+    "độ rộng nét",
+    "mốc hộp"
+  ],
+  "layers": [
+    "palm.back",
+    "fingers.front",
+    "sleeve"
+  ],
+  "unknowns": [
+    "đỉnh tóc"
+  ],
+  "acceptance": [
+    "Khớp mốc sau chiếu",
+    "Không viền vòng",
+    "Đúng lớp che",
+    "Duyệt hình đầu, giữa, cuối"
+  ]
+}

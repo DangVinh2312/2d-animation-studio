@@ -8,5 +8,6 @@ license.workspace = true
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 serde_json = "1.0.157"
 studio-core = { version = "0.5.0", path = "../studio-core" }
+studio-hybrid = { version = "0.5.0", path = "../studio-hybrid" }
 tiny-skia = "0.12.0"
 ttf-parser = "0.25.1"

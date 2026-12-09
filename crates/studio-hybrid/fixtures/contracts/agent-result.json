@@ -1,0 +1,31 @@
+{
+  "task": "07-camera",
+  "status": "NEED_DRAWING",
+  "sources": [
+    "demo/lan@1"
+  ],
+  "evidence": [
+    "Ví dụ giả định. Bộ góc chỉ có ngang và ba phần tư."
+  ],
+  "assumptions": [
+    "Máy cao 30 độ so với đường ngang."
+  ],
+  "unknowns": [
+    "Đỉnh tóc và lớp cổ áo khi nhìn xuống."
+  ],
+  "payload": {
+    "view_plan": [
+      "Giữ take. Bổ sung góc cao."
+    ],
+    "visibility_graph": null,
+    "switch_frames": null,
+    "continuity_checks": null
+  },
+  "checks": [
+    {
+      "name": "render",
+      "status": "NOT_RUN",
+      "detail": "Chưa có hình góc cao và take thật."
+    }
+  ]
+}

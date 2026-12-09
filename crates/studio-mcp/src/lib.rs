@@ -1,5 +1,8 @@
 //! studio-mcp: "Host" gom Studio + Renderer + Exporter + Vision sau một cổng gọi tool duy nhất, và MCP server (rmcp) bọc ngoài.
 //! Ứng dụng Tauri và binary `studio-mcp` (stdio/HTTP) dùng chung Host nên agent CLI, MCP client và UI luôn thao tác trên cùng dữ liệu.
+/// Nghiệp vụ headless của chế độ hybrid (`studio-mcp --project <dir> hybrid ...`).
+pub mod hybrid;
+
 use base64::Engine;
 use rmcp::model::*;
 use rmcp::service::RequestContext;

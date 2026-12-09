@@ -1,0 +1,20 @@
+{
+  "id": "demo-001",
+  "take": "handoff@1",
+  "span": [
+    36,
+    48
+  ],
+  "worst_frame": 42,
+  "severity": "review",
+  "kind": "visibility",
+  "target": "minh.hand.L",
+  "observed": "Tình huống giả định. Ngón bị hộp che.",
+  "expected": "Ngón trước phải nằm trên cạnh hộp.",
+  "evidence": [],
+  "hypotheses": [
+    "Sai lớp",
+    "Sai hình bàn tay"
+  ],
+  "next_check": "So sai số mốc và ảnh mã vùng khung 42."
+}

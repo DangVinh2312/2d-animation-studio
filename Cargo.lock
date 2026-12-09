@@ -3554,9 +3554,25 @@ dependencies = [
  "anyhow",
  "ffmpeg-sidecar",
  "hound",
+ "image",
+ "serde_json",
+ "sha2",
  "studio-core",
  "studio-renderer",
  "symphonia",
+ "tiny-skia",
+ "ttf-parser",
+]
+
+[[package]]
+name = "studio-hybrid"
+version = "0.5.0"
+dependencies = [
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ts-rs",
 ]
 
 [[package]]
@@ -3571,6 +3587,7 @@ dependencies = [
  "serde_json",
  "studio-core",
  "studio-exporter",
+ "studio-hybrid",
  "studio-renderer",
  "studio-vision",
  "tokio",
@@ -3583,6 +3600,7 @@ dependencies = [
  "image",
  "serde_json",
  "studio-core",
+ "studio-hybrid",
  "tiny-skia",
  "ttf-parser",
 ]

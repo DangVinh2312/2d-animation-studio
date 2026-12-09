@@ -1,0 +1,77 @@
+{
+ "compared": 192,
+ "failures": 0,
+ "maxPx": 8.945195573584337e-05,
+ "missing": 0,
+ "missingViews": [],
+ "p95Px": 8.023602945205666e-05,
+ "passed": true,
+ "perView": [
+  {
+   "camera": "s01.camera",
+   "frame": 0,
+   "maxPx": 3.801417922397413e-05,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s01.camera",
+   "frame": 12,
+   "maxPx": 6.547331348766346e-05,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s01.camera",
+   "frame": 24,
+   "maxPx": 6.333666374650549e-05,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s01.camera",
+   "frame": 48,
+   "maxPx": 5.638229729615381e-05,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s01.camera",
+   "frame": 62,
+   "maxPx": 8.365252805243051e-05,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s01.camera",
+   "frame": 80,
+   "maxPx": 8.945195573584337e-05,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s01.camera",
+   "frame": 100,
+   "maxPx": 7.150684563899331e-05,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s01.camera",
+   "frame": 123,
+   "maxPx": 5.77984230358385e-05,
+   "missing": 0,
+   "version": 1
+  }
+ ],
+ "rustNull": 0,
+ "source": "blender",
+ "take": "t01-ink_tall@1",
+ "thresholdPx": 1.0,
+ "worst": {
+  "camera": "s01.camera",
+  "frame": 80,
+  "landmark": "lan/socket/heel.L",
+  "px": 8.945195573584337e-05
+ }
+}

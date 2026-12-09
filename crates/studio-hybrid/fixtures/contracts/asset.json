@@ -1,0 +1,21 @@
+{
+  "id": "lan.art",
+  "version": 1,
+  "author": "Chưa xác nhận",
+  "source": "incoming/lan.png",
+  "sha256": "PENDING",
+  "license_evidence": "Chưa có",
+  "attribution": "Chưa xác định",
+  "rights": {
+    "adapt": "unknown",
+    "commercial_film": "unknown",
+    "redistribute_source": "unknown",
+    "external_inference": "unknown",
+    "train": "unknown"
+  },
+  "approval": "draft",
+  "tags": [
+    "front",
+    "ink"
+  ]
+}

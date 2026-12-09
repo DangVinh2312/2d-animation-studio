@@ -1,0 +1,147 @@
+{
+ "compared": 1062,
+ "failures": 1054,
+ "maxPx": 1642.5286067109562,
+ "missing": 0,
+ "missingViews": [],
+ "p95Px": 1504.061873526679,
+ "passed": false,
+ "perView": [
+  {
+   "camera": "s01.camera",
+   "frame": 0,
+   "maxPx": 746.603938150622,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s02.camera",
+   "frame": 0,
+   "maxPx": 1642.5285924058414,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "q34.camera",
+   "frame": 0,
+   "maxPx": 399.35401597592727,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s01.camera",
+   "frame": 36,
+   "maxPx": 743.1686542465844,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s02.camera",
+   "frame": 36,
+   "maxPx": 1634.970973538926,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "q34.camera",
+   "frame": 36,
+   "maxPx": 385.1730350934443,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s01.camera",
+   "frame": 47,
+   "maxPx": 743.1686542465844,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s02.camera",
+   "frame": 47,
+   "maxPx": 1634.970973538926,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "q34.camera",
+   "frame": 47,
+   "maxPx": 385.1730350934443,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s01.camera",
+   "frame": 48,
+   "maxPx": 743.1686542465844,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s02.camera",
+   "frame": 48,
+   "maxPx": 1634.970973538926,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "q34.camera",
+   "frame": 48,
+   "maxPx": 385.1730350934443,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s01.camera",
+   "frame": 74,
+   "maxPx": 746.603880930163,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s02.camera",
+   "frame": 74,
+   "maxPx": 1642.5286067109562,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "q34.camera",
+   "frame": 74,
+   "maxPx": 399.35410131703367,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s01.camera",
+   "frame": 95,
+   "maxPx": 746.603880930163,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "s02.camera",
+   "frame": 95,
+   "maxPx": 1642.5286067109562,
+   "missing": 0,
+   "version": 1
+  },
+  {
+   "camera": "q34.camera",
+   "frame": 95,
+   "maxPx": 399.35410131703367,
+   "missing": 0,
+   "version": 1
+  }
+ ],
+ "rustNull": 0,
+ "source": "blender",
+ "take": "t03-ink_tall@1",
+ "thresholdPx": 1.0,
+ "worst": {
+  "camera": "s02.camera",
+  "frame": 74,
+  "landmark": "lan/bone/elbow.R",
+  "px": 1642.5286067109562
+ }
+}

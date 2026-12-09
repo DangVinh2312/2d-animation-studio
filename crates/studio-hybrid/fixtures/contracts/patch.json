@@ -1,0 +1,28 @@
+{
+  "id": "patch-demo",
+  "base_hash": "PENDING",
+  "issue": "demo-001",
+  "span": [
+    36,
+    48
+  ],
+  "targets": [
+    "minh.hand.L.front"
+  ],
+  "protect": [
+    "camera",
+    "box",
+    "audio",
+    "outside_span"
+  ],
+  "operation": "reorder_mask",
+  "before": "behind_box",
+  "after": "ahead_of_box",
+  "tests": [
+    "Check contacts and visibility",
+    "Compare frames outside [36,48)",
+    "Review 35,36,42,47,48"
+  ],
+  "rollback": "Select parent take",
+  "status": "proposed"
+}

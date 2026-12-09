@@ -1,0 +1,63 @@
+{
+  "id": "lan@1",
+  "rig": "biped@1",
+  "height_m": 1.55,
+  "style": "ink@1",
+  "identity": [
+    "Ngôi tóc bên trái cơ thể"
+  ],
+  "mirror": "forbid",
+  "views": [
+    {
+      "id": "front",
+      "yaw_deg": [
+        -15,
+        15
+      ],
+      "pitch_deg": [
+        -10,
+        10
+      ],
+      "art": "lan.art@1",
+      "approved": false,
+      "visible": [
+        "face",
+        "hair.front"
+      ],
+      "missing": [
+        "hair.back",
+        "hand.right.grip"
+      ]
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip.R",
+      "parent": "wrist.R",
+      "offset_m": [
+        0,
+        0.06,
+        0
+      ],
+      "rotation_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "correctives": [
+    {
+      "id": "sleeve.R.deep",
+      "joint": "elbow.R",
+      "angle_deg": [
+        95,
+        135
+      ],
+      "view": "front",
+      "art": "pending.sleeve@1",
+      "approved": false
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "id": "handoff@1",
+  "units": "m_Zup_xyzw",
+  "fps": [
+    24,
+    1
+  ],
+  "time_unit": "frame",
+  "span": [
+    0,
+    96
+  ],
+  "actors": [
+    "lan@1",
+    "minh@1"
+  ],
+  "props": [
+    "box@1"
+  ],
+  "driver": "box@1.world_curve",
+  "goal": "Minh nhận hộp khi tay đã rảnh",
+  "before": [
+    "Lan giữ hộp",
+    "Sách trên bàn"
+  ],
+  "after": [
+    "Minh giữ hộp",
+    "Sách trên bàn"
+  ],
+  "contacts": [
+    {
+      "actor_socket": "lan@1.grip.R",
+      "target_socket": "box@1.left",
+      "span": [
+        0,
+        48
+      ],
+      "lock_position": true,
+      "lock_rotation": true,
+      "tolerance_m": 0.005
+    },
+    {
+      "actor_socket": "minh@1.grip.L",
+      "target_socket": "box@1.right",
+      "span": [
+        36,
+        96
+      ],
+      "lock_position": true,
+      "lock_rotation": true,
+      "tolerance_m": 0.005
+    }
+  ],
+  "shots": [
+    {
+      "id": "s01",
+      "camera": "medium@1",
+      "span": [
+        0,
+        40
+      ],
+      "axis_side": 1
+    },
+    {
+      "id": "s02",
+      "camera": "close@1",
+      "span": [
+        40,
+        96
+      ],
+      "axis_side": 1
+    }
+  ],
+  "locks": [
+    "box@1.world_curve",
+    "audio"
+  ]
+}

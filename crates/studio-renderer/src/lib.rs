@@ -3,6 +3,8 @@
 // ponytail: chỉ CPU (tiny-skia), chưa có nhánh GPU wgpu+vello — vài nhân vật vector ở 1080p vẫn đủ nhanh cho xem trước/xuất. Thêm backend vello khi cần 4K hoặc mesh nặng.
 mod canvas;
 mod draw;
+/// Sơ đồ xem trước của chế độ hybrid (vẽ từ khung đã chiếu của `studio-hybrid`).
+pub mod hybrid;
 mod ink;
 mod solid;
 mod pen;

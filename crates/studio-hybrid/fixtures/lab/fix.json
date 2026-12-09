@@ -1,0 +1,10 @@
+{
+  "base_revision": 1,
+  "scope": [
+    12,
+    36
+  ],
+  "op": "offset_arc_y",
+  "delta": 9,
+  "reason": "Nâng nhẹ đường đưa hộp trước lúc B chạm. Giữ hai đầu và các khung còn lại."
+}
