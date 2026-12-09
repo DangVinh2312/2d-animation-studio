@@ -140,6 +140,41 @@ Máy: macOS Intel i5, 8 luồng, 16 GB RAM.
 
 ## 4. Việc tiếp theo, theo thứ tự
 
+0. **ƯU TIÊN SỐ 1: tối ưu phần test TRƯỚC khi chạy test** (yêu cầu của người dùng ngày 09.12.2026:
+   "tốn quá nhiều thời gian, treo máy quá lâu").
+
+   **Đo được ngày 09.12:**
+   - `cargo test --workspace --features studio-core/schema --no-run -j 4` mất 1 phút 27 giây.
+     Con số này là build gia tăng sau một lượt `cargo check`; RAM tối đa của cargo khoảng 1,7 GB.
+   - Có **22 chương trình test**:
+     - 8 tệp `crates/studio-hybrid/tests/*.rs`;
+     - 7 tệp `crates/studio-mcp/tests/*.rs`, trong đó có `smoke.rs` và `blender_reference.rs`;
+     - 1 tệp `crates/studio-renderer/tests/*.rs`;
+     - các unittest của từng crate.
+   - **Chưa đo thời gian chạy** của từng chương trình test, vì người dùng dừng giữa chừng.
+
+   **Nghi phạm chính:**
+   - `studio-hybrid` là thành viên workspace nên vẫn ở `opt-level = 0`. `[profile.dev.package."*"]` chỉ áp cho crate phụ thuộc, không áp cho crate trong workspace. Bộ giải và dựng hình trong test vì vậy chạy ở bản debug rất chậm.
+   - Các test CLI của `studio-mcp` gọi binary debug để dựng nhiều khung.
+   - Mặc định số luồng test bằng số nhân, đi kèm nhiều chương trình test cùng link.
+
+   **Việc cần làm, đo trước và sau từng bước:**
+   1. Đo thời gian chạy và RAM tối đa của từng chương trình test. Chạy lần lượt từng binary với
+      `--test-threads 4 --skip smoke_`, đọc đường dẫn binary từ
+      `cargo test --no-run --message-format=json`. Tìm các test chậm nhất.
+   2. Thêm vào `Cargo.toml`:
+      - `[profile.dev.package.studio-hybrid] opt-level = 2` (cân nhắc thêm `studio-mcp`);
+      - `[profile.dev] debug = "line-tables-only"`.
+   3. Thêm vào `.cargo/config.toml`:
+      - `[build] jobs = 4`;
+      - `[env] RUST_TEST_THREADS = "4"`.
+
+      Mặc định như vậy sẽ không làm treo máy nữa.
+   4. Gộp test tích hợp thành mỗi crate một chương trình, ví dụ `tests/all/main.rs` với `mod art_import;` và các mod khác. Riêng `smoke` và `blender_reference` có thể để riêng.
+   5. Test nặng: giảm số khung hoặc kích thước dựng nếu không làm yếu điều cần kiểm. **Không** bỏ phép kiểm, không nới ngưỡng. Nếu cần, tách ca rất nặng thành `#[ignore]` kèm lệnh chạy riêng ghi trong smoke.
+   6. Tách `tools/smoke/run.sh` thành chế độ nhanh và chế độ đầy đủ.
+   7. Ghi bảng thời gian trước/sau vào `docs/nghiem-thu/M0-smoke.md`, rồi mới chạy toàn bộ test.
+
 1. **Ổn định `main`:**
    - chạy `cargo test` theo từng crate với `-j 4`, sửa chỗ hỏng;
    - chạy `pnpm --filter desktop typecheck` và smoke;
