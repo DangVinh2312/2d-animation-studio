@@ -1,8 +1,8 @@
 //! studio-hybrid: nền dữ liệu của chế độ hybrid 2D/3D.
 //!
-//! Crate thuần logic, không phụ thuộc renderer hay Tauri. Mốc này gồm kiểu dữ liệu, kiểm ngữ nghĩa,
-//! đồng hồ nguyên, toán 3D, JSON chuẩn + digest, kho đối tượng cơ bản và bộ chạy tham chiếu 2D của
-//! bài thử trao hộp. Bộ giải FK/IK 3D, camera và renderer thuộc các mốc sau.
+//! Crate thuần logic, không phụ thuộc renderer hay Tauri. Gồm kiểu dữ liệu, kiểm ngữ nghĩa, đồng hồ
+//! nguyên, toán 3D, JSON chuẩn + digest, kho đối tượng, bộ giải take, phép chiếu, tranh 2D và (M3)
+//! bản vá có phạm vi ([`patch`]) cùng lịch sử revision bất biến một-writer ([`revision`]).
 //!
 //! Quy ước không gian: hệ tay phải, mét, Z lên, sàn XY, nhân vật nghỉ nhìn +Y, +X là phải cơ thể,
 //! quaternion `xyzw` đơn vị. Camera nhìn −Z cục bộ, +Y cục bộ là trên ảnh. Pixel gốc trên-trái,
@@ -36,8 +36,10 @@ pub mod issue;
 pub mod library;
 pub mod math;
 pub mod model;
+pub mod patch;
 pub mod projection;
 pub mod query;
+pub mod revision;
 pub mod solve;
 pub mod store;
 pub mod validate;

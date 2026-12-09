@@ -190,6 +190,10 @@ export const ISSUE_CODES = [
   "ART_FILE_TOO_LARGE",
   "INK_OPEN_TOO_WIDE",
   "RENDER_FAILED",
+  "PROJECT_LOCKED",
+  "REVISION_CONFLICT",
+  "REVISION_NOT_FOUND",
+  "PATCH_RESULT_INVALID",
 ] as const;
 export type IssueCode = (typeof ISSUE_CODES)[number];
 

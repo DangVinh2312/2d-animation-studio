@@ -300,6 +300,15 @@ pub mod codes {
     pub const INK_OPEN_TOO_WIDE: &str = "INK_OPEN_TOO_WIDE";
     /// Luồng dựng của một khung bị lỗi (panic); khung đó không có ảnh.
     pub const RENDER_FAILED: &str = "RENDER_FAILED";
+    // Revision và một writer (M3)
+    /// Một tiến trình hoặc luồng khác đang giữ khóa ghi của dự án; không ghi gì, thử lại sau.
+    pub const PROJECT_LOCKED: &str = "PROJECT_LOCKED";
+    /// Manifest bị đổi giữa lúc đọc và lúc ghi (bởi đường ghi không giữ khóa); không ghi gì.
+    pub const REVISION_CONFLICT: &str = "REVISION_CONFLICT";
+    /// Revision được nêu không có trong lịch sử hiện hành, hoặc không còn gì để hoàn tác.
+    pub const REVISION_NOT_FOUND: &str = "REVISION_NOT_FOUND";
+    /// Kết quả sau khi áp bản vá có lỗi chặn mới (kiểm tĩnh hoặc bộ giải) mà trước đó không có.
+    pub const PATCH_RESULT_INVALID: &str = "PATCH_RESULT_INVALID";
 
     /// Toàn bộ mã do crate phát ra (không gồm mã của bộ chạy lab, xem `fixture::lab::LabCode`).
     pub const ALL: &[&str] = &[
@@ -472,6 +481,10 @@ pub mod codes {
         ART_FILE_TOO_LARGE,
         INK_OPEN_TOO_WIDE,
         RENDER_FAILED,
+        PROJECT_LOCKED,
+        REVISION_CONFLICT,
+        REVISION_NOT_FOUND,
+        PATCH_RESULT_INVALID,
     ];
 }
 

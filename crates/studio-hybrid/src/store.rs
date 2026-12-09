@@ -7,13 +7,19 @@
 //!   project.json                       dự án v5; module này chỉ ĐỌC
 //!   hybrid/project.json                manifest hybrid (JSON chuẩn, thụt lề)
 //!   hybrid/objects/sha256/ab/abcdef…   đối tượng bất biến, tên là SHA-256 của nội dung
+//!   hybrid/.writer.lock                khóa ghi giữa các tiến trình (xem [`WriterLock`])
 //!   cache/hybrid/                      cache xóa được, không thuộc nguồn chân lý
 //! ```
 //!
 //! Tài liệu có phiên bản (take, nhân vật, đạo cụ, tranh, phong cách, tài sản) được ghi thành JSON
 //! chuẩn rồi lưu làm đối tượng; manifest ghim chúng bằng `{id, version, digest}`. Mọi lần ghi đều
 //! qua tệp tạm cùng thư mục rồi đổi tên nguyên tử, nên người đọc không bao giờ thấy tệp dở dang.
-//! Mốc này chưa có khóa tệp giữa các tiến trình và chưa có lịch sử revision.
+//!
+//! Một writer cho một dự án: các đường ghi có lịch sử (áp bản vá, hoàn tác — [`crate::revision`])
+//! giữ [`WriterLock`], một khóa tệp của hệ điều hành trên `hybrid/.writer.lock`; khóa tự nhả khi
+//! tiến trình chết nên không có khóa "mồ côi". Lịch sử revision nằm trong [`crate::revision`].
+//! Các đường ghi cũ (`fixture`, `import-drawing`) chưa giữ khóa; đường áp bản vá phát hiện thay
+//! đổi của chúng bằng so-và-đổi trên byte manifest trước khi ghi.
 use crate::canon;
 use crate::ids::{Digest, Pin};
 use crate::issue::{codes, Issue, ValidationReport};
@@ -41,6 +47,8 @@ pub const CHECK_OBJECT_STORE: &str = "OBJECT_STORE";
 pub const CHECK_V5_PROJECT_READ: &str = "V5_PROJECT_READ";
 /// Tên phép kiểm đọc manifest hybrid trong báo cáo của [`HybridStore::check_report`].
 pub const CHECK_MANIFEST_READ: &str = "MANIFEST_READ";
+/// Tệp khóa ghi của dự án.
+pub const LOCK_PATH: &str = "hybrid/.writer.lock";
 
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -81,6 +89,29 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), Issue> {
     })
 }
 
+/// Khóa ghi của một dự án, giữa các tiến trình và giữa các luồng: khóa tệp độc quyền của hệ điều
+/// hành (`flock`/`LockFileEx` qua `std::fs::File::try_lock`) trên [`LOCK_PATH`]. Không chờ: nếu
+/// đang có người giữ thì trả `PROJECT_LOCKED` ngay, kèm nội dung tệp khóa (PID, chủ) làm bằng
+/// chứng. Khóa nhả khi giá trị bị drop hoặc tiến trình kết thúc (kể cả khi chết giữa chừng). Tệp
+/// khóa không bao giờ bị xóa: xóa rồi tạo lại sẽ cho hai tiến trình khóa hai tệp khác nhau.
+#[derive(Debug)]
+pub struct WriterLock {
+    file: fs::File,
+    path: PathBuf,
+}
+
+impl WriterLock {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for WriterLock {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
+}
+
 /// Kho hybrid gắn với một thư mục `.studio`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HybridStore {
@@ -111,6 +142,47 @@ impl HybridStore {
 
     pub fn v5_project_path(&self) -> PathBuf {
         self.root.join(V5_PROJECT_PATH)
+    }
+
+    pub fn lock_path(&self) -> PathBuf {
+        self.root.join(LOCK_PATH)
+    }
+
+    /// Giành khóa ghi của dự án (xem [`WriterLock`]). `owner` là mô tả ngắn của người giữ (lệnh,
+    /// tác giả), được ghi vào tệp khóa cùng PID để người bị từ chối biết ai đang ghi.
+    pub fn lock_writer(&self, owner: &str) -> Result<WriterLock, Issue> {
+        let path = self.lock_path();
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir).map_err(|e| io_issue("Không tạo được thư mục", dir, &e))?;
+        }
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+            .map_err(|e| io_issue("Không mở được tệp khóa", &path, &e))?;
+        match file.try_lock() {
+            Ok(()) => {}
+            Err(fs::TryLockError::WouldBlock) => {
+                let holder = fs::read_to_string(&path).unwrap_or_default();
+                return Err(Issue::block(
+                    codes::PROJECT_LOCKED,
+                    "Dự án đang được một tiến trình khác ghi; không ghi gì, hãy thử lại sau",
+                )
+                .id(LOCK_PATH)
+                .evidence(format!("holder={}", holder.trim())));
+            }
+            Err(fs::TryLockError::Error(e)) => {
+                return Err(io_issue("Không khóa được tệp khóa", &path, &e));
+            }
+        }
+        // Chỉ người giữ khóa mới ghi nội dung; lỗi ghi phần mô tả không làm mất khóa.
+        let mut f = &file;
+        let _ = f.set_len(0);
+        let _ = f.write_all(format!("pid={} owner={owner}\n", std::process::id()).as_bytes());
+        let _ = f.sync_all();
+        Ok(WriterLock { file, path })
     }
 
     /// `hybrid/objects/sha256/<2 ký tự đầu>/<hex đầy đủ>`.

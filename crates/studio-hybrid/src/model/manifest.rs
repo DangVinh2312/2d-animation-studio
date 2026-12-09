@@ -32,6 +32,14 @@ model!(
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[ts(as = "Option<Vec<Pin>>", optional)]
         pub drafts: Vec<Pin>,
+        /// Revision hiện hành: digest của bản ghi [`super::Revision`] trong kho đối tượng. Đây là
+        /// con trỏ duy nhất của lịch sử; nó đổi cùng nội dung manifest trong MỘT lần ghi nguyên tử.
+        /// Digest "trạng thái" của manifest ([`HybridManifest::state`]) luôn tính khi trường này
+        /// trống, nên con trỏ không làm vòng phụ thuộc với bản ghi mà nó trỏ tới. Bỏ trống: dự án
+        /// chưa có lịch sử (lần áp bản vá đầu tiên tạo revision gốc).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub revision: Option<Digest>,
     }
 );
 
@@ -43,6 +51,16 @@ impl HybridManifest {
             scenes: Vec::new(),
             library: LibraryPins::default(),
             drafts: Vec::new(),
+            revision: None,
+        }
+    }
+
+    /// Trạng thái nội dung của manifest: chính manifest với con trỏ `revision` để trống. Revision
+    /// ghi digest của trạng thái này (trước/sau), không phải digest của tệp manifest.
+    pub fn state(&self) -> HybridManifest {
+        HybridManifest {
+            revision: None,
+            ..self.clone()
         }
     }
 
